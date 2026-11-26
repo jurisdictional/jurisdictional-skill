@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: 06-gather-stop
+context:
+  history_file: history/5e1f0c3a-6b7d-4c2e-9a10-3f2d8e7b6a51.jsonl

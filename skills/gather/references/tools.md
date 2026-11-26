@@ -1,6 +1,6 @@
 # Jurisdictional MCP tools — what each one does when contributing
 
-Read 2026-10-26 from the live `tools/list` and the server code; claim_work, release_work, send_feedback and get_data_source checked 2026-11-17; the `api` page kind, county claim_work kinds, record_field_absence fields and register_meeting_source checked 2026-11-18; the `notices`, `alerts` and `plan` page kinds and the meeting venue, status, `external_id` and `timezone` rules, `agency_description_missing`, `services_missing`, core resident services, schools as places, the `plan` page absence, the agency-website source rule and the meeting-feed vendors checked 2026-11-20 on jurisdictional main (deployed).
+Read 2026-10-26 from the live `tools/list` and the server code; `city_page_missing:<kind>` and `unsourced_value` checked 2026-11-26 against the 2026-11-23 handoffs; claim_work, release_work, send_feedback and get_data_source checked 2026-11-17; the `api` page kind, county claim_work kinds, record_field_absence fields and register_meeting_source checked 2026-11-18; the `notices`, `alerts` and `plan` page kinds and the meeting venue, status, `external_id` and `timezone` rules, `agency_description_missing`, `services_missing`, core resident services, schools as places, the `plan` page absence, the agency-website source rule and the meeting-feed vendors checked 2026-11-20 on jurisdictional main (deployed); `check_work` with `done_when` and `worth`, the full `claim_work` kind list, `get_pending_tasks`' two answers, the "Started" tier, `gather refused:` errors, confirmed-takeover refusals, `social_accounts` on `import_jurisdiction`, roster start dates, trustee areas (`school_board_district`, `record_dataset_check`, `link_district_seats` `parent_level`) and seat bodies in `explore` checked 2026-11-22 on jurisdictional main (deployed).
 The tool list itself is the source of truth: if a schema here disagrees with the one Claude sees, the live schema wins.
 
 ## Who sees what
@@ -8,8 +8,8 @@ The tool list itself is the source of truth: if a schema here disagrees with the
 | Access | Tools |
 |---|---|
 | **Anyone** (not signed in; 21 tools) | `set_location`, `explore`, `search_*` (jurisdictions, agencies, services, people, bodies, positions, places), `get_*_details` (jurisdiction, agency, service, person, body), `find_*_at_point`/`_near_point`, `get_coverage`, `get_pending_tasks`, `get_next_uncovered`, `get_data_source` |
-| **Signed in** | `claim_work`, `release_work`, `gather`, `propose_change`, `propose_changes`, `create_entity`, `import_jurisdiction`, `import_directory` and `register_meeting_source` (admins and trusted contributors), `get_change_status`, `submit_sourcing_result`, `submit_image`, `get_image`, `send_feedback` |
-| **Admin** | `delete_entity`, `merge_entities`, `reconcile_roster`, `end_tenure`, `link_district_seats`, `approve_image`, `record_coverage_gap`, `record_field_absence`, `set_meeting_source_status`, `list_data_sources`, `get_coverage_stats`, `get_integrity_report`, and other read-only reports |
+| **Signed in** | `claim_work`, `check_work`, `release_work`, `gather`, `propose_change`, `propose_changes`, `create_entity`, `import_jurisdiction`, `import_directory` and `register_meeting_source` (admins and trusted contributors), `get_change_status`, `submit_sourcing_result`, `submit_image`, `get_image`, `send_feedback` |
+| **Admin** | `delete_entity`, `merge_entities`, `reconcile_roster`, `end_tenure`, `link_district_seats`, `record_dataset_check`, `approve_image`, `record_coverage_gap`, `record_field_absence`, `set_meeting_source_status`, `list_data_sources`, `get_coverage_stats`, `get_integrity_report`, and other read-only reports |
 
 **Limits.** Admins are unlimited. A free key gets 2,000 reads per UTC day; contributions (`gather`, every write, `get_change_status`, the image tools) aren't counted.
 Not signed in: 100 requests a day per IP (live since 2026-10-26), shared by everyone behind that address; one address's Step 2 costs about 10.
@@ -31,12 +31,17 @@ If `reconcile_roster` is not in it, they are not an admin — use the non-admin 
 - `get_coverage(jurisdiction_id)` → `coverage.coverage_level` (the ladder below), `tier`, counts per layer (including `counts.places`), missing-contact counts, ranked recommendations by level, `core_services: {on_file, known_miss, unchecked}` (the core resident services below) and the government's `field_absences`.
   For an electoral district, coverage is its seats: `counts.elected_seats` / `elected_seats_held`, the tier is based on them, and the recommendations are `link_district_seat` (with the exact `create_entity` call) or `add_officials`.
 - `get_pending_tasks(jurisdiction_id, task_type?)` — task types: discover_agencies, extract_agency_contacts, discover_bodies, extract_officials, extract_services, extract_meeting_schedule, verify_stale_data, resolve_url, extract_budget.
+  It answers one of two ways.
+  A stored task has an id: close it with `submit_sourcing_result`.
+  With no stored task, it lists the jurisdiction's coverage gaps instead (agencies still lacking a phone or website), with no id: write those directly with `propose_change` or `import_jurisdiction`, after `claim_work` so no one else takes the same gap.
 - `get_next_uncovered(state, level, coverage, limit)` — `coverage`: `none` (no agencies, the default), `agencies` (agencies but no council or board), `governed` (agencies and a body but no services), `served`.
   Largest population first. For places, only those with a government of their own (no census-designated places) unless `include_statistical: true`.
   An empty result means that rung is done in that state (California has no governing place at `none`): try the next rung.
 - `get_body_details(id, as_of?)` → the body's seats and current holders, with tenure ids.
   Check it before gathering a roster from a website.
 - `explore(focus: "people", jurisdiction_ids)` also returns whoever holds the seats those jurisdictions elect, so passing the district layers from `set_location` answers "who represents me". There is no `positions` focus.
+  Pass district ids only: a state's or the federal id returns everyone on file in that government (all of Congress, the whole Assembly); seats elected at large (mayor, governor, U.S. senators) are in `get_jurisdiction_details`' `elected_seats` (checked 2026-11-23).
+  Each seat names its body ("Solano County Board of Supervisors"), and a county's own id returns its supervisors.
 - `search_people(query)` matches first, last or full name, ignoring case and accents. A middle initial stored in the first name ("Jane Q.") breaks a full-name match, so if "Jane Doe" finds nothing, search "Doe" and filter by jurisdiction before creating anyone.
 - `get_*_details` return each field's sources and a corroboration count.
   Jurisdiction, agency and body details also return `pages: [{id, kind, url}]`.
@@ -47,12 +52,23 @@ If `reconcile_roster` is not in it, they are not an admin — use the non-admin 
 
 Signed in only.
 - `claim_work(kind, state?, n?)` leases up to `n` targets (1–10, default 5) that nobody else holds, for 8 hours each.
-  Kinds: `no_agencies` (a governing place or county with no agencies, largest first), `jurisdiction_website_missing` (a government with agencies but no website), `agency_phone_missing` (an agency with no phone), `agency_description_missing` (an agency with services and no description: read its About page and `propose_change` its `description`; its services stay out of the HSDS feed until it has one), `services_missing` (a governing city or county with agencies and no services, largest first: `create_entity` a service on the agency that offers each thing a resident can do, or, when the site lists none at all, a `services` absence), `statewide_seat_unlinked` (a statewide office not linked to its state with `electing_jurisdiction_id`).
+  Kinds: `no_agencies` (a governing place or county with no agencies, largest first), `jurisdiction_website_missing` (a government with agencies but no website), `agency_phone_missing` (an agency with no phone), `agency_description_missing` (an agency with services and no description: read its About page and `propose_change` its `description`; its services stay out of the HSDS feed until it has one), `services_missing` (a governing city or county with agencies and no services, largest first: `create_entity` a service on the agency that offers each thing a resident can do, or, when the site lists none at all, a `services` absence), `statewide_seat_unlinked` (a statewide office not linked to its state with `electing_jurisdiction_id`), and, for admins, `website_check_missing` (a site with no recent takeover check; its write is the admin tool `submit_domain_check`).
   County kinds cover the county governments component by component, website first: `county_website_missing` (no website), `county_body_missing` (agencies but no governing board), `county_seats_unheld` (a county body with no current seat holder; these targets are bodies), `county_page_missing:<kind>` for budget, financial_report, plan, meetings, agendas, open_data, api, gis, procurement, jobs, notices and alerts (a county with a website and no page of that kind), and `county_social_missing` (no confirmed social account).
-  A county target is done when the value is on file, in review, or recorded absent with `record_field_absence` (its hint names both).
-  Returns `claimed` (each with `id`, `entity_type`, `name`, `jurisdiction`, `website`, `hint`, `lease_id`, `lease_expires_at`) and `open_leases`; an empty `claimed` means no open targets of that kind there.
+  City kinds: `city_page_missing:<kind>` for the same page kinds, at governing cities (Census FUNCSTAT A or B, never a census-designated place) with a website on file, largest first; the fill is the same as a county's.
+  `unsourced_value` hands out a field whose last published value cited no source (an agency's website, phone or address, a person's email, phone or party). Its target differs: `id` is the queue row and `entity_type` is `"unsourced_value"`; the record is in `field: {entity_type, entity_id, field_name, old_value, claimed_at, change_id}`.
+  Write to `field.entity_type` and `field.entity_id`, never to the target `id`: `propose_change` the value as the official page gives it, with that page as `source_url`, or, when the page publishes none, an admin records `record_field_absence` on that field.
+  Never write the old value back without a page that shows it. A person's `political_affiliation` needs the person's own official page (a legislature roster, the county elections page); a page that doesn't state the party gets an absence, never a guess.
+  A county or city target is done when the value is on file, in review, or recorded absent with `record_field_absence` (its hint names both).
+  The tool's own description lists every kind and what each asks for; an unknown kind is an error naming the valid ones.
+  Returns `claimed` (each with `id`, `entity_type`, `name`, `jurisdiction`, `website`, `hint`, `lease_id`, `lease_expires_at`, `done_when` and `worth`), `open_leases`, and a `check` line pointing at `check_work`; an empty `claimed` means no open targets of that kind there.
+  `done_when` says in words what counts as done; `worth` is `{fills: "<entity_type>.<field>", credit}`, the field the target fills and the contributor credit once it is accepted.
+  Both are fixed per kind.
+  A lease holds the target's field, not its kind: `county_website_missing` and `jurisdiction_website_missing` both fill a jurisdiction's website, so one county is leased once, under whichever kind claimed it first.
 - The write the `hint` names (`propose_change phone`, `import_jurisdiction`) ends the lease on its own once the target is filled, in review, or recorded as blocked or absent.
   A lease nobody finishes expires after 8 hours and the target goes back out.
+- `check_work(lease_ids)` → `leases`, each with its `status` (`in_progress`, `completed` once your write made the target done, `released`, `expired`) and its `target` (`open`, `in_review`, `blocked`, `resolved`).
+  It resolves first, so a write just made reads `completed`.
+  Call it after each write to confirm the target counted; a target still `open` needs the write its `hint` names.
 - `release_work(lease_ids)` hands targets back early and returns `released`.
 - Up to 25 open leases per person; past that `claim_work` returns an error asking to finish or release some.
 
@@ -67,6 +83,10 @@ A call gives up after 60 seconds.
 When it fails, fall back as in SKILL.md Step 3 (a connected browser, then the user's paste) rather than retrying:
 - **`Error: gather timed out`** or **`Error: gather empty render`** (a JavaScript-only site): the error says to ask the user to paste.
 - **`Error: Domain not allowed`**: off the allowlist.
+- **`gather refused: …`**: the site's robots.txt disallows the page, or the site answered HTTP 401, 403 or 429.
+  Every refusal starts with `gather refused:` and ends by saying to read the page in the person's own browser and send it as `capture` on the write that cites it.
+  The server won't ask for that page again, so don't retry it.
+- **`gather_ex rate limit: …`**: our own fetcher's quota is full, not a refusal by the site: wait and retry as the message says.
 - **An "Access Denied" page returned as content**: the site's firewall blocks the fetcher (cityofvacaville.gov did on 2026-10-26). It is not an error, so read what came back before using it.
 - Fetch the specific page, not `sitemap.xml` or other large indexes.
 
@@ -123,12 +143,17 @@ A suggested row's id still works as a parent (`agency_id`, `body_id`, `position_
 | agency | `jurisdiction_id` | `entity_subtype` = agency_type (function only, or omit). `website_url` = the agency's own page, not the list of departments you found it on; omit it if the agency has none. The government itself is the jurisdiction: never create a "City of …" agency for it. |
 | body | `jurisdiction_id` | Omit `agency_id` for a council or board: it belongs to the jurisdiction (a school board's is its school district). `entity_subtype` = legislative_type (council, commission, board). `meeting_schedule` = the regular schedule as the page prints it ("First and third Tuesdays at 6:00 p.m."). `source_url` becomes the body's `source`. |
 | service | `jurisdiction_id`, `agency_id` | `entity_subtype` = service_type and `actions` (an array), both from the lists in [services.md](services.md). `online_url` = the action link (portal, form), not the page describing it. `tags`: a core resident service carries its name (see [services.md](services.md)). `cost`, `eligibility`. |
-| position | `jurisdiction_id`, `body_id` (or `agency_id`) | A position with the same label under the same body is returned, not duplicated. For a district seat, `electing_jurisdiction_id` = the district whose voters elect it (county_district, city_council_district, board_of_equalization_district, congressional_district, state_legislative_upper/lower): "Supervisor, District 4" on the Board of Supervisors gets Supervisorial District 4. The body stays with its own jurisdiction. On an existing position, `propose_change(field_name: "electing_jurisdiction_id")`. |
+| position | `jurisdiction_id`, `body_id` (or `agency_id`) | A position with the same label under the same body is returned, not duplicated. For a district seat, `electing_jurisdiction_id` = the district whose voters elect it (county_district, city_council_district, school_board_district, board_of_equalization_district, congressional_district, state_legislative_upper/lower): "Supervisor, District 4" on the Board of Supervisors gets Supervisorial District 4. The body stays with its own jurisdiction. On an existing position, `propose_change(field_name: "electing_jurisdiction_id")`. |
 | person | `jurisdiction_id`; `position_id` to seat them | Use `first_name`/`last_name` exactly as published. With `position_id`, a tenure is created and **`source_url` is required** (the roster or bio page). `start_date` and `term_ends_on` only when the source publishes them. Re-creating a person who already holds the seat refreshes that tenure's source instead of adding a second one. |
 | meeting | `jurisdiction_id`, `body_id`, `start_time` | `agenda_url`, `minutes_url`, `video_url`, `status` (scheduled, completed, cancelled, postponed; left out, a new meeting is stored as completed, so send `scheduled` for an upcoming one), `external_id` (written `platform:id`: `legistar:<client>:<EventId>`, `granicus:<site>:<clip_id>`, `escribe:<host>:<guid>`; always send one, since a meeting without it can't be updated and a re-send creates a duplicate), `timezone` (the IANA zone the body meets in, such as America/Chicago; always send it). The venue goes in `location_name` (City Hall), `location_address` (its street address) and `location_room` (Council Chamber), never in `description`; the admin feed tool `submit_meeting_pull` takes the same fields. A `start_time` with no UTC offset is local time in `timezone`, and is refused when `timezone` is missing, so send Legistar and CivicClerk times without the trailing `Z` and with `timezone`. An empty value never blanks one on file; to correct a venue, resend the meeting with the same `external_id` (`propose_change` doesn't cover meetings). |
 | agenda_item | `jurisdiction_id`, `meeting_id` | |
 | page | `jurisdiction_id`, `kind`, `url`, `source_url` | No `name`. A government website page by what it is for. `kind` today: meetings, agendas, minutes, budget, financial_report (ACFR, CAFR, audits), plan (adopted plans: the general or comprehensive plan, strategic plan, capital improvement plan), municipal_code, open_data (a portal people browse), data_json (the DCAT-US catalog at /data.json), api (a developer API programs call: its documentation or base URL, such as a Socrata, ArcGIS REST or Legistar web API), gis (a GIS portal, ArcGIS Hub or map viewer; a GIS REST endpoint can be both `api` and `gis`, as two rows), procurement (open bids, RFPs and awards: the purchasing page or a vendor portal), jobs (open positions: the HR jobs page or GovernmentJobs/NEOGOV), notices (public and legal notices: its own page or the newspaper-of-record notice portal), alerts (the emergency alerts signup, even on a vendor or regional host such as CodeRED, Everbridge, Nixle or a 911 authority; never a call path or a news email list), about, open, foia, privacy, accessibility, vulnerability_disclosure, no_fear_act, inspector_general, digital_strategy; the list grows, and an unknown kind is an error naming the valid ones. Add `agency_id` (a department's own FOIA or budget page) or `body_id` (a council's own minutes page), one of them and in that jurisdiction; without either, the jurisdiction owns it. `source_url` is the page you read, usually the page itself. A page on a vendor host (eScribe, Granicus, Legistar) takes `source_key: "vendor_platforms"`. One page serving two kinds is two calls; the same owner, kind and url returns `duplicate: true`, so re-runs are safe. `jurisdictions.budget_url` moved here as kind `budget`. |
 | place | `jurisdiction_id`, `place_type`, `name`, `source_url` | `place_type`: park, library, school, community_center. A public school is a place whose `jurisdiction_id` is its school district, from the district's own schools page; it becomes an agency only when its own page lists staff, a phone number and services of its own. Optional `managing_agency_id`, `website_url`, `street_address`, `city`, `state`, `zip_code`, `phone`, `latitude`, `longitude`, `description`. The same name and type in the jurisdiction returns the existing place with `duplicate: true`. |
+
+**Confirmed takeovers are refused.** Once an admin confirms a domain was taken over, `propose_change`, `propose_changes`, `create_entity`, `import_jurisdiction` and `submit_sourcing_result` refuse a `website`, `website_url` or `url` on that host: `<host> is a confirmed takeover (observation N); find the government's current site`.
+`propose_changes` refuses only that item; `import_jurisdiction` is all or nothing, so one refused website rolls back the call.
+The check covers the host, so `www.`, `http://` or another path is refused too; an empty value is never refused, so clearing a website still works.
+Find the government's current site (its parent government's page, a state directory, the successor district) and submit that; with none, an admin records `record_coverage_gap(reason: "takeover")` with the attempted URL.
 
 `source_key` names the source's registry entry, default `municipal_official_sites` (a government's own site).
 That default also covers a page on the host of an agency's recorded `website_url`, for writes on that agency, its services, bodies and seats: a state agency on a `.com` or `.org` site needs no key once its website is on file (a website with a path, such as a Facebook page, covers only pages under it). With no `website_url` on file yet, pass `source_key: "municipal_official_sites"`.
@@ -157,6 +182,12 @@ import_jurisdiction(jurisdiction_id: 70118, dry_run: true, source_url: "<the dep
   Body: name, description, legislative_type, url, source, meeting_url, meeting_schedule, phone, email, address.
   A person's office phone and official email go on the person with `propose_change` (field_name `phone` or `email`).
 - Feedback (`send_feedback`, signed in): message (exactly as the person approved it), sentiment (positive, neutral, negative), actor (human, agent), feature_areas, optional context and entity_type with entity_id. Stored with the account for the team, never published; returns `feedback_id`.
+- Social accounts ride along: `social_accounts: [{ref, url, platform_id?, source_url?}]` on the call itself (a site-wide link, the government's), on an agency (its department page's) or on a body (its council or board page's); any other field fails the shape check.
+  An account cites its own `source_url`, then its owner's, then the call's; with none, it fails.
+  They follow `create_entity` `social_account`'s rules below.
+  A new account's ref reads `status: "created"`, `review_status: "suggested"` and the `change_id` of its review claim; one the owner already has reads `existing`, with no second review.
+  A refused account (a post, a share link, another host) fails the whole import, with an error by path (`bodies[0].social_accounts[1]`): drop or fix that item and resend, after a dry run.
+  A person's or position's account stays on `create_entity`.
 - Social account (`create_entity`, `entity_type: "social_account"`): url (X, Facebook, Instagram, YouTube, LinkedIn, or a Nextdoor agency page `nextdoor.com/agency-detail/<state>/<city>/<agency>/`; Nextdoor profiles, posts and invites are refused), source_url (required), jurisdiction_id, and at most one owner: person_id, position_id, body_id or agency_id; none means the government's own account.
   Details tools list confirmed accounts as `social_accounts: [{id, platform, handle, url, status}]`.
   Service: name, description, service_type, actions, tags, online_url, eligibility_requirements, cost, contact_info.
@@ -184,13 +215,22 @@ Admins and trusted contributors only; for anyone else it is not in the tool list
 
 ### Rosters (admin): `reconcile_roster`, `end_tenure`, `link_district_seats`
 
-`reconcile_roster(body_id, source_url, as_of, members: [{position_id, first_name, last_name, start_date?, term_ends_on?}], vacant_position_ids?)` brings a body's seat holders in line with its published roster.
+`reconcile_roster(body_id, source_url, as_of, members: [{position_id, first_name, last_name, start_date?, term_ends_on?, leadership_role?}], vacant_position_ids?)` brings a body's seat holders in line with its published roster.
+Pass `start_date` whenever the roster publishes it: the date the person began serving in that seat (for a re-elected member, the date they first joined, when the page gives it).
+A confirm takes the roster's date over a recorded one with no source of its own, and cites the roster page; the plan says "start_date: recorded X has no source, roster says Y; took the roster's date".
+A recorded date with its own source is kept, and the plan says "start_date: recorded X, roster says Y; kept the recorded date".
 It defaults to `dry_run: true`: run it, show the user the plan per seat (confirm, fill, replace, vacate, unlisted), then run it with `dry_run: false`.
 Seats missing from the roster are left alone, never ended implicitly.
 
 `end_tenure(tenure_id, end_date, source_url)` records that someone left a seat; tenure ids come from `get_body_details`.
 
-`link_district_seats(parent_geoid, dry_run)` links a county board's or city council's "District N" seats to the district boundaries that elect them (the county's 5-digit or the city's 7-digit Census geoid, e.g. "0681554" for Vacaville). Dry run by default; fill only; at-large seats are left alone; needs the districts imported.
+`link_district_seats(parent_geoid, parent_level?, body_id?, dry_run)` links a county board's or city council's "District N" seats, or a school board's "Area N", "Trustee Area N" or "Zone N" seats, to the district boundaries that elect them (the county's 5-digit or the city's 7-digit Census geoid, e.g. "0681554" for Vacaville; for a school board, the district's 7-digit NCES id with `parent_level: "school_district"`, e.g. "0640590" for Vacaville Unified, since a city's geoid has 7 digits too). Dry run by default; fill only; at-large seats are left alone; needs the districts imported.
+When two bodies number their seats alike it lists them in `ambiguous_boards`: pass `body_id`.
+
+`record_dataset_check(jurisdiction_id, dataset: "district_boundaries", status, method, url?, district_field?, notes?)` records whether a county, city or school district publishes the districts its board is elected from in a form we can import (a school board's trustee areas included).
+`status`: `layer_published` (a queryable layer; needs `url` and `district_field`, the attribute holding the district number), `webmap_only`, `pdf_only`, `image_only`, `service_blocked` (403, sign-in or firewall; needs `url`), `not_found` (needs `notes` saying where you looked).
+`method`: scripted, browser or by_hand.
+A district reads `imported` once its areas are on file.
 
 Not an admin: seat each person with `create_entity(entity_type: "person", position_id, source_url)`, and report departures in the session summary for an admin to record.
 
@@ -239,9 +279,10 @@ Non-admins leave candidates for an admin and list them in the session summary.
   `failed` needs a `failure_reason` ("no published roster", "site blocks the fetcher").
 - `get_change_status(change_ids: [...])` → pending, approved, published or rejected for each; `not_found` for an unknown id.
 - `record_coverage_gap(jurisdiction_id, reason, evidence_url, detail)` (admin) marks a jurisdiction as blocked so `get_next_uncovered` skips it.
-  Reasons: cloudflare_challenge, no_website, dead_host, parked_domain, takeover, blocked_403, no_department_links, other.
+  Reasons: cloudflare_challenge, no_website, dead_host, parked_domain, takeover, blocked_403, no_department_links, temporarily_unavailable, no_government, other.
 - `record_field_absence(entity_type, entity_id, field_name, evidence_url, method, checked_on?, notes?, source_key?)` (admin) records that the government's own page publishes no value for a blank field, after reading it; a blocked or dead site is a coverage gap instead, and a value you couldn't find is not an absence.
   Fields: agency `phone`, `email`, `website_url`, `description`; body `meeting_url`, `phone`, `email`, `current_members`; position `current_holder`, `electing_jurisdiction_id`; jurisdiction `website`, `governing_body`, `social_accounts`, `services` (the site lists no service at all), `<service>_service` for a core resident service it doesn't offer (`inmate_lookup_service`; the list is in [services.md](services.md)), and `<kind>_page` for budget, financial_report, plan, meetings, agendas, open_data, api, gis, procurement, jobs, notices and alerts (`financial_report_page`: a county with no ACFR).
+  For an `unsourced_value` target, any column it names, on jurisdiction, agency, body, service, position, person, page or place (a person's `political_affiliation` included).
   `method`: scripted, gather, browser or by_hand.
   It counts as a known miss for 6 months from `checked_on`, and `claim_work` stops handing the target out; recording again replaces the check, and a value written later supersedes it.
 

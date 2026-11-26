@@ -6,7 +6,7 @@ This file lives in `.claude/` (Claude Code reads it there as project memory) so 
 
 ## What This Is
 
-A Claude Code plugin for [jurisdictional.org](https://jurisdictional.org) containing the `gather` skill — a conversational interface for exploring local government structure and contributing sourced civic data.
+A Claude Code plugin for [jurisdictional.org](https://jurisdictional.org) containing the `gather` skill (user-invoked) and the read-only `juricode` skill (model-invoked) — a conversational interface for exploring local government structure and contributing sourced civic data.
 
 The skill is a thin client of the Jurisdictional MCP server (`~/workspace/jurisdictional`, `lib/jurisdictional/mcp/tools/`).
 The server's live `tools/list` is the source of truth for tool names, fields and enums; when it and this repo disagree, fix this repo.
@@ -20,6 +20,7 @@ The server's live `tools/list` is the source of truth for tool names, fields and
 - `skills/gather/references/tools.md` — what each MCP tool does to live data, and who can call it
 - `skills/gather/references/services.md` — gathering services
 - `skills/gather/schema.md` + `examples/austin-tx/` — local-file format; must validate against `jurisdictional-data/schemas/`
+- `skills/juricode/SKILL.md` — read-only "who represents me?": `set_location`, then `explore(focus: "people")` over the district layers and `get_jurisdiction_details` `elected_seats` for the governments; model-invocable, no writes
 - `TESTING.md` — scenarios with checks
 
 ## Key Concepts

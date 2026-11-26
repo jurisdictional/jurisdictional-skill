@@ -1,0 +1,3 @@
+Details for Vacaville Elmira Cemetery Dist (special_district level)
+
+{"id":86719,"name":"Vacaville Elmira Cemetery Dist","parent":{"id":2532,"name":"Solano"},"state":"CA","flag":null,"level":"special_district","logo":null,"wikipedia_url":null,"population_year":null,"population":null,"ocd_id":null,"legal_basis":null,"government_form":null,"geoid":"211282","agencies":[{"id":155370,"name":"Vacaville-Elmira Cemetery District"}],"pages":[],"website":null,"elected_seats":[],"seal":null,"social_accounts":[],"agencies_count":1,"children_count":0}

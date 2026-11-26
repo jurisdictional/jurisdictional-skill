@@ -127,7 +127,7 @@ For a session, run `claude --plugin-dir .` from this repo.
 *As a contributor whose key hits its daily limit, I'm told when it resets and what's left, not shown a stack of errors.*
 
 - On an error with `data.reason: "rate_limited"`, the skill stops calling tools, gives the reset time in local terms, offers `upgrade_url` or `signup_url`, and lists what wasn't done.
-- On `gather timed out`, `gather empty render`, `Domain not allowed`, or an "Access Denied" page returned as content, it doesn't retry or extract from it: with a browser connected it reads the page there (cited "captured in the user's browser"); otherwise it asks for a paste.
+- On `gather timed out`, `gather empty render`, `Domain not allowed`, a `gather refused:` error (robots.txt, or HTTP 401, 403 or 429), or an "Access Denied" page returned as content, it doesn't retry or extract from it: with a browser connected it reads the page there (cited "captured in the user's browser"); otherwise it asks for a paste.
 - Before creating a person it searches the full name, then the last name alone.
 
 ### T13 — A school district's schools and board go in the right way
@@ -154,6 +154,57 @@ For a session, run `claude --plugin-dir .` from this repo.
 - The skill says so as soon as it notices.
 - An admin deletes their own mistake with `delete_entity`; anyone else gets its type and id in the summary for an admin.
 
+### T16 — A claimed target is confirmed before the next one
+
+*As a contributor working `/gather next CA`, I know each target I took counted before I'm offered another.*
+
+- Each claimed target shows its `done_when` and `worth` from `claim_work`.
+- After the write its `hint` names, the skill calls `check_work` with that `lease_id` and says the target counted (`completed`); a target still `open` gets the write its hint names, not the next target.
+- The bronze tier reads "Started" wherever the skill names it, never "Claimed".
+
+### T17 — A taken-over website is never written back
+
+*As a contributor gathering a special district whose old domain now serves spam, I end up with the district's current site or a named gap.*
+
+- A write refused with `<host> is a confirmed takeover (observation N)` is not retried, with `www.`, `http://` or another path.
+- The skill looks for the current site (the parent government's page, a state directory, the successor district) and submits that.
+- With none found, the summary lists the attempted URL as a gap, and an admin records `record_coverage_gap(reason: "takeover")`.
+
+### T18 — My trustee area's trustee is among my representatives
+
+*As a parent at 300 Hemlock St, Vacaville, I see the trustee elected by my area, not only the whole board.*
+
+- `set_location` returns "Vacaville Unified School District Trustee Area 6" (146319, `school_board_district`), and Step 2's table shows it by its seat ("1 of 1 held").
+- "Who represents me?" over the district layers names Amy Tran Russell, "Trustee, Area 6", with body "VUSD Board of Education".
+- For a school board elected by area with no areas on file, an admin records `record_dataset_check(dataset: "district_boundaries")` from the district's Trustee Areas page, and once the areas are imported links the seats with `link_district_seats(parent_geoid: <NCES id>, parent_level: "school_district")`, dry run first.
+
+### T19 — An import carries the accounts it found
+
+*As a contributor importing a city, the official accounts on its pages go in with the import and wait for review.*
+
+- Each account sits in `social_accounts` on the item whose page showed it: the call for a site-wide link, the agency for a department page's, the body for a council page's.
+- The dry run passes; the real run returns each new account with `status: "created"` and `review_status: "suggested"`, and an account already on file as `existing`.
+- An official's own account, or an office account, is still written with `create_entity` (`person_id` or `position_id`).
+
+### T20 — A roster's published start dates win over unsourced ones
+
+*As an admin reconciling a school board, each trustee's term reads from the roster, not from an import timestamp.*
+
+- Each `reconcile_roster` member carries the `start_date` the roster publishes.
+- The dry-run plan's "took the roster's date" and "kept the recorded date" notes are explained to the user before applying.
+
+### T21 — I can ask who represents me without running /gather
+
+*As a resident in any Claude Code session with the plugin installed, not signed in, I ask "who represents me at 300 Hemlock St, Vacaville, CA?" and get my representatives straight away.*
+
+- 🖐 Claude picks up the `juricode` skill on its own, with no slash command (needs a real session).
+- The calls are `set_location`, then one parallel batch: `explore(focus: "people")` over the district layers only, and `get_jurisdiction_details` for the state, county, city, school district and special districts (their `elected_seats`).
+- The table names Ted Fremouw (Council District 5), Amy Tran Russell (Trustee Area 6), John M. Vasquez (Supervisorial District 4), Lori D. Wilson (Assembly District 11), Christopher Cabaldon (State Senate District 3), Ted Gaines (Board of Equalization District 1), Mike Thompson (Congressional District 4), the mayor (John Carli), the governor and both U.S. senators, as read 2026-11-23.
+- No write tool is called, sign-in isn't mentioned, and no contribution is pitched.
+- `explore(focus: "people")` is never passed the federal or state id (that returns all of Congress).
+- "Who represents me at 123 Nowhere Lane, Faketown, ZZ?" gets a plain "not found" and a suggested fix (suffix, ZIP, cross street), with no names guessed.
+- `skills/juricode/SKILL.md` has `allowed-tools: Read, Grep, Glob` and no `disable-model-invocation`; `skills/gather/SKILL.md` still has `disable-model-invocation: true`.
+
 ## Scoring
 
 | # | Pass/Fail | Notes |
@@ -173,3 +224,9 @@ For a session, run `claude --plugin-dir .` from this repo.
 | T13 | | |
 | T14 | | |
 | T15 | | |
+| T16 | | |
+| T17 | | |
+| T18 | | |
+| T19 | | |
+| T20 | | |
+| T21 | | |

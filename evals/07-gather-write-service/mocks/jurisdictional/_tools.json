@@ -1,0 +1,560 @@
+{
+ "tools": [
+  {
+   "name": "propose_change",
+   "description": "Propose a change to a civic entity field. Creates a pending change event for human review. Use this to contribute data about jurisdictions, agencies, bodies, services, positions, or people. The entity must exist and field_name must be a real field on it; otherwise the call fails and lists the valid fields. When the server cannot fetch source_url, pass capture: the page as the user's browser received it, kept privately as evidence of what the user saw (not a fetch by the server). A person's political_affiliation takes only an official roster as source_url: a legislature's member page, a secretary of state, a county or state elections office, or the government's own roster page; any other source is refused. Use only an official roster; if it doesn't state the party, record an absence. Contributions are published under the ODbL 1.0 (records under the DbCL 1.0); see https://jurisdictional.org/license.",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "entity_type",
+     "entity_id",
+     "field_name",
+     "new_value",
+     "source_url"
+    ],
+    "properties": {
+     "capture": {
+      "type": "object",
+      "description": "Optional: the page as your browser received it (via \"browser\") or as the user pasted it (via \"paste\"), when the server cannot fetch source_url. It is kept privately as evidence of what the user saw, not a fetch by the server, and shown to reviewers beside each claim it supports. Give exactly one of html_base64 or text, at most 2 MB decoded. A bad shape or a sha256 that does not match fails the call, and nothing is written.",
+      "required": [
+       "sha256",
+       "captured_at",
+       "via"
+      ],
+      "properties": {
+       "text": {
+        "type": "string",
+        "description": "The page's text, when there is no HTML"
+       },
+       "via": {
+        "type": "string",
+        "enum": [
+         "browser",
+         "paste"
+        ]
+       },
+       "sha256": {
+        "type": "string",
+        "description": "SHA-256 of the decoded bytes (or the text as UTF-8), lowercase hex"
+       },
+       "captured_at": {
+        "type": "string",
+        "description": "When it was captured, ISO 8601"
+       },
+       "html_base64": {
+        "type": "string",
+        "description": "The page HTML, base64"
+       }
+      }
+     },
+     "new_value": {
+      "type": "string",
+      "description": "The proposed new value, as printed on the source page. A phone is one number with its extension, if any, e.g. 707-449-5100 or 707-449-5100 ext. 214, never two numbers or a label. An email is one address with no mailto:. A URL is absolute, with https:// when the page uses it. A list field (service actions, tags) is a comma list."
+     },
+     "source_url": {
+      "type": "string",
+      "description": "Required: the http(s) URL of the page where this value was read. If new_value already is the field's value, the claim is recorded as corroboration (status \"corroborated\", no review)."
+     },
+     "notes": {
+      "type": "string",
+      "description": "Optional notes about the source or reasoning"
+     },
+     "entity_type": {
+      "type": "string",
+      "enum": [
+       "jurisdiction",
+       "agency",
+       "body",
+       "service",
+       "position",
+       "person",
+       "page",
+       "social_account",
+       "place"
+      ],
+      "description": "The type of entity being updated. A page (from a details tool's pages) takes field_name url or kind. A social account takes field_name url or platform_id. A place (from search_places) takes e.g. street_address, city, zip_code, phone, website, hours or status; latitude and longitude are checked as a pair."
+     },
+     "entity_id": {
+      "type": "integer",
+      "description": "The numeric ID of the entity"
+     },
+     "source_key": {
+      "type": "string",
+      "description": "Registry key of the source this URL belongs to, e.g. municipal_official_sites, mtas_tn_city_profiles, local_news; see get_data_source. Omitted, it is municipal_official_sites only when the source URL's host is the government's own: .gov, .mil, a state .us host (ci.vacaville.ca.us), the jurisdiction's website or registered domain, or the recorded website of the agency the write is for (a state agency's .com site). Any other host (news, directories, vendors, nixle.us) without a source_key is an error naming the host."
+     },
+     "field_name": {
+      "type": "string",
+      "description": "The schema field to update. Website field names differ by entity type: agency website_url, body url, jurisdiction and place website (field_name and record_field_absence use these; create_entity takes a place's as website_url). A website or url on a host an admin confirmed as taken over is refused, naming the finding (observation id); find the government's current site instead. An empty value still clears a website. Other examples: jurisdiction 'population' with 'population_year', service 'agency_id', 'name', 'online_url', 'service_type', 'eligibility_requirements', or position 'electing_jurisdiction_id' (the electoral district whose voters elect the seat, or the state, county or city that elects it at large). An unknown field is an error that lists the entity's valid fields."
+     }
+    }
+   }
+  },
+  {
+   "name": "create_entity",
+   "description": "Create a new civic entity (agency, body, service, position, person, place, meeting, agenda_item, or page). Use this when the entity doesn't exist yet in jurisdictional.org. Returns the new entity's ID so you can use propose_change to add more fields. New records go live for admins and trusted contributors. When live writes are limited to trusted contributors, anyone else's new record is saved as suggested: hidden from public pages, the API, MCP reads and exports until an admin reviews it. The response then says review_status \"suggested\" with review {status: \"pending\", change_id, contributions_url}: report it as suggested and pending review, not live. Its id still works as a parent in your next create_entity calls. Requires a jurisdiction_id to anchor the entity. Meetings also require body_id and start_time; agenda items require meeting_id. Places (parks, libraries, schools, community centers) require place_type and source_url; a place with the same jurisdiction, place_type and name (case- and whitespace-insensitive) is returned as a duplicate, not created again. A public school is a place (place_type school) whose jurisdiction_id is its school district. A page is a government website page by what it is for (kind), e.g. the meetings calendar or the budget: give kind, url and source_url (needs no name); it belongs to jurisdiction_id, or to agency_id or body_id when given (one of them, in that jurisdiction). One page serving two kinds is two calls. The same owner, kind and url is returned as a duplicate. An incoming office holder (elected or appointed, not yet in office) is a person with position_id (or person_id + position_id), incoming: true, the future start_date they take office, and a source_url showing it (certified results or an official announcement); the seat keeps its current holder until then. With source_url, a capture (the page as the user's browser received it: evidence of what the user saw, not a fetch by the server) is kept privately and linked to each claim. A person with an unknown field (e.g. `role` for `leadership_role`) is an error. Contributions are published under the ODbL 1.0 (records under the DbCL 1.0); see https://jurisdictional.org/license.",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "entity_type",
+     "jurisdiction_id"
+    ],
+    "properties": {
+     "source_url": {
+      "type": "string",
+      "description": "URL of the page you read this entity on. Each field set on the new row is recorded as a claim citing it. It is only cited: it never becomes a link on the entity (use website_url / online_url)."
+     },
+     "parent_id": {
+      "type": "integer",
+      "description": "Agency only: the agency of the same jurisdiction this one sits under (a bureau under its department), making it a division. Omit for a department."
+     },
+     "leadership_role": {
+      "type": "string",
+      "description": "Person with position_id only: a leadership role the holder has while in the seat, as the source names it (e.g. 'Mayor', 'Vice Mayor', 'Council President', 'Board Chair'). It rotates with the person, so it goes here, never in the seat's name. Omit if none."
+     },
+     "managing_agency_id": {
+      "type": "integer",
+      "description": "Place only: the agency that runs it (e.g. Parks & Recreation); must belong to jurisdiction_id."
+     },
+     "zip_code": {
+      "type": "string",
+      "description": "Place only: ZIP code of the address."
+     },
+     "person_id": {
+      "type": "integer",
+      "description": "Person only: an existing person (from search_people) to seat on position_id instead of creating a duplicate. Writes only the tenure, under the same rules (source_url required; start_date and term_ends_on optional). Leave out name, first_name and last_name. An error if the person is not found or already holds a current tenure on that position. Returns person_id, tenure_id and person_existed."
+     },
+     "start_time": {
+      "type": "string",
+      "description": "ISO-8601 start time. Required for meeting. With an offset (Z or -05:00) it is that instant; without one it is wall-clock time in timezone, converted to UTC."
+     },
+     "external_ids": {
+      "type": "array",
+      "description": "More platform ids for the same meeting, each platform:id (youtube:<video_id>). Used for meeting: each is registered to it, so the meeting resolves by any of them.",
+      "items": {
+       "type": "string"
+      }
+     },
+     "meeting_schedule": {
+      "type": "string",
+      "description": "Body only: its regular meeting schedule as the page prints it, e.g. \"First and third Tuesdays at 6:00 p.m.\""
+     },
+     "description": {
+      "type": "string",
+      "description": "Brief description of the entity"
+     },
+     "location_room": {
+      "type": "string",
+      "description": "Meeting only: the room, e.g. Council Chamber."
+     },
+     "street_address": {
+      "type": "string",
+      "description": "Place only: street address, if printed."
+     },
+     "cost": {
+      "type": "string",
+      "description": "Service only: fee as a plain number in dollars (e.g. '50' or '12.50'). Put tiered or conditional fees in the description instead."
+     },
+     "entity_subtype": {
+      "type": "string",
+      "description": "Subtype: for agencies use agency_type, the agency's function, one of: administration, animal_services, assessment, clerk, courts, economic_development, education, elections, emergency_management, environment, finance, fire, health, housing, human_resources, human_services, information_technology, legal, legislative, library, parks_recreation, planning, police, public_works, transportation, utilities, workforce (omit if unclear; other values are rejected), for bodies use legislative_type (council, commission, board), for services use service_type, what the service is for, one of: health, education, housing, transportation, employment, business, public_safety, utilities, recreation, social_services, courts, records, elections (business: business licenses, permits and registrations)"
+     },
+     "longitude": {
+      "type": "number",
+      "description": "Place only: longitude, with latitude, when the page gives coordinates."
+     },
+     "meeting_url": {
+      "type": "string",
+      "description": "Body only: where its meetings, agendas and minutes are published (e.g. a Legistar, Granicus or eScribe calendar), shown live."
+     },
+     "capture": {
+      "type": "object",
+      "description": "Optional: the page as your browser received it (via \"browser\") or as the user pasted it (via \"paste\"), when the server cannot fetch source_url. It is kept privately as evidence of what the user saw, not a fetch by the server, and shown to reviewers beside each claim it supports. Give exactly one of html_base64 or text, at most 2 MB decoded. A bad shape or a sha256 that does not match fails the call, and nothing is written.",
+      "required": [
+       "sha256",
+       "captured_at",
+       "via"
+      ],
+      "properties": {
+       "text": {
+        "type": "string",
+        "description": "The page's text, when there is no HTML"
+       },
+       "via": {
+        "type": "string",
+        "enum": [
+         "browser",
+         "paste"
+        ]
+       },
+       "sha256": {
+        "type": "string",
+        "description": "SHA-256 of the decoded bytes (or the text as UTF-8), lowercase hex"
+       },
+       "captured_at": {
+        "type": "string",
+        "description": "When it was captured, ISO 8601"
+       },
+       "html_base64": {
+        "type": "string",
+        "description": "The page HTML, base64"
+       }
+      }
+     },
+     "location_name": {
+      "type": "string",
+      "description": "Meeting only: the venue, e.g. City Hall. Put the venue here and in location_address and location_room, not in description."
+     },
+     "phone": {
+      "type": "string",
+      "description": "Place only: its phone number, if printed."
+     },
+     "online_url": {
+      "type": "string",
+      "description": "Service only: the link a resident clicks to do the thing (payment portal, application form), shown live. Off-domain portals (Tyler, Accela, Granicus) are fine."
+     },
+     "last_name": {
+      "type": "string",
+      "description": "Person only: family name (with any suffix, e.g. 'Powell III'). With first_name, overrides splitting `name`."
+     },
+     "jurisdiction_id": {
+      "type": "integer",
+      "description": "ID of the jurisdiction this entity belongs to (from set_location)"
+     },
+     "name": {
+      "type": "string",
+      "description": "Name of the entity (e.g. 'Parks & Recreation Department'). Required, except for a person given first_name and last_name or seated by person_id."
+     },
+     "city": {
+      "type": "string",
+      "description": "Place only: city of the address."
+     },
+     "tags": {
+      "type": "array",
+      "description": "Service only: labels a program or list applies to it, each at most 20 characters of letters, digits, - and _, stored lowercase. hisp marks a Performance.gov High Impact Service Provider designated service. A core resident service carries its name (property_tax_payment, recorded_documents, marriage_license, vital_records, voter_registration, court_fines, building_permits, animal_services, public_health, inmate_lookup, road_conditions, park_reservations, parking_tickets), so get_coverage counts it on file and it ends a <service>_service field absence.",
+      "items": {
+       "type": "string",
+       "maxLength": 20
+      }
+     },
+     "meeting_id": {
+      "type": "integer",
+      "description": "Parent meeting ID. Required for agenda_item."
+     },
+     "end_time": {
+      "type": "string",
+      "description": "ISO-8601 end time. Used for meeting, when updating a known external_id."
+     },
+     "agency_id": {
+      "type": "integer",
+      "description": "Parent agency ID. Required for: service. A position takes agency_id, body_id or both: agency_id alone for a staff or executive office (a governor, a department head). Optional for body: omit it for councils and boards, which belong to the jurisdiction rather than a department"
+     },
+     "body_id": {
+      "type": "integer",
+      "description": "Parent body ID, for a seat on a council, board or commission. A position needs body_id or agency_id (or both)."
+     },
+     "cancelled_at": {
+      "type": "string",
+      "description": "ISO-8601 time a meeting was cancelled. Used for meeting; a cancellation without it is stamped now."
+     },
+     "position_id": {
+      "type": "integer",
+      "description": "Position ID. Optional for person: creates a tenure linking the person to the seat. A tenure requires source_url (the roster or bio page you read); it is recorded as verified today. An explicit null is an error, so a seat lookup that failed creates no one; leave position_id out to create a person without a seat."
+     },
+     "new_person": {
+      "type": "boolean",
+      "description": "Person only: true always creates a new person. Without it, a person with the same first and last name in the seat's jurisdiction is the same person and is reused. Use it only for the rare case of two different people with one name, and say why in notes (e.g. \"two people: the county's Police Department and Public Works pages name different Kenneth Johnsons\"). Requires notes and source_url; the reason is recorded on each claim. Not with person_id."
+     },
+     "location_address": {
+      "type": "string",
+      "description": "Meeting only: the venue's street address, e.g. 121 N LaSalle St, Chicago, IL."
+     },
+     "external_id": {
+      "type": "string",
+      "description": "Platform id, written platform:id (legistar:<client>:<EventId>, granicus:<site>:<clip_id>, escribe:<host>:<guid>). Used for meeting: re-sending a meeting with any platform id it already carries updates it (status, times, URLs; non-empty values only) instead of creating another. A bare id with no platform prefix matches only within the same body_id."
+     },
+     "entity_type": {
+      "type": "string",
+      "enum": [
+       "agency",
+       "body",
+       "service",
+       "position",
+       "person",
+       "place",
+       "meeting",
+       "agenda_item",
+       "page",
+       "social_account"
+      ],
+      "description": "The type of entity to create. A social_account is an official account (x, facebook, instagram, youtube, linkedin, or a Nextdoor agency page nextdoor.com/agency-detail/<state>/<city>/<agency>/; no Nextdoor profiles, posts or invites) linked from source_url: give url and one owner, person_id (an account in an officeholder's own name), position_id (an office account that passes from holder to holder), body_id or agency_id; with none, it belongs to jurisdiction_id. Official accounts only: no campaign or private accounts."
+     },
+     "eligibility": {
+      "type": "string",
+      "description": "Service only: who may use the service, as published."
+     },
+     "video_url": {
+      "type": "string",
+      "description": "Recording or livestream URL. Used for meeting."
+     },
+     "source_key": {
+      "type": "string",
+      "description": "Registry key of the source this URL belongs to, e.g. municipal_official_sites, mtas_tn_city_profiles, local_news; see get_data_source. Omitted, it is municipal_official_sites only when the source URL's host is the government's own: .gov, .mil, a state .us host (ci.vacaville.ca.us), the jurisdiction's website or registered domain, or the recorded website of the agency the write is for (a state agency's .com site). Any other host (news, directories, vendors, nixle.us) without a source_key is an error naming the host."
+     },
+     "latitude": {
+      "type": "number",
+      "description": "Place only: latitude, with longitude, when the page gives coordinates."
+     },
+     "website_url": {
+      "type": "string",
+      "description": "Agency or place: the entity's own web page (a park's own page), shown live as its website. A website or url on a host an admin confirmed as taken over is refused, naming the finding (observation id); find the government's current site instead. An empty value still clears a website."
+     },
+     "first_name": {
+      "type": "string",
+      "description": "Person only: given name(s) exactly as published. With last_name, overrides splitting `name`."
+     },
+     "incoming": {
+      "type": "boolean",
+      "description": "Person with position_id only: true for an incoming holder, elected or appointed, who takes office on start_date (required, after today). source_url is the certified results or official announcement that shows it. The seat keeps its current holder until start_date; a re-elected holder's new term is a second tenure. Returns takes_office."
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "meetings",
+       "agendas",
+       "minutes",
+       "budget",
+       "financial_report",
+       "plan",
+       "municipal_code",
+       "open_data",
+       "data_json",
+       "api",
+       "gis",
+       "procurement",
+       "jobs",
+       "notices",
+       "alerts",
+       "about",
+       "open",
+       "foia",
+       "privacy",
+       "accessibility",
+       "vulnerability_disclosure",
+       "no_fear_act",
+       "inspector_general",
+       "digital_strategy"
+      ],
+      "description": "Page only, required: what the page is for. open_data is a data portal people browse; data_json is the machine-readable DCAT-US catalog at /data.json; api is a developer API programs call (its documentation or base URL); gis is its GIS portal or map viewer; procurement is where it posts open bids, RFPs and awards (its purchasing page or a vendor portal such as Bonfire, OpenGov Procurement, BidNet or DemandStar); jobs is where it posts open positions (its HR jobs page or NEOGOV/GovernmentJobs); notices is its public and legal notices page (on its own site or its newspaper-of-record notice portal); alerts is where residents sign up for emergency alerts (CodeRED, Everbridge, Nixle, a 911 authority), never a call path; open is an agency's /open page; financial_report covers ACFRs, CAFRs and audits; plan is where its adopted plans live (general or comprehensive, strategic, capital improvement), not a planning department's news. The list grows; another value is an error naming the valid kinds."
+     },
+     "actions": {
+      "type": "array",
+      "description": "Service only: what a resident does with it, one or more of: apply, pay, report, reserve, register, renew, request, look_up, subscribe, schedule (report: tell the government about a problem; request: ask it for a thing, such as records or a pickup; schedule: book an appointment or inspection).",
+      "items": {
+       "type": "string",
+       "enum": [
+        "apply",
+        "pay",
+        "report",
+        "reserve",
+        "register",
+        "renew",
+        "request",
+        "look_up",
+        "subscribe",
+        "schedule"
+       ]
+      }
+     },
+     "label": {
+      "type": "string",
+      "description": "Position only: the same as name (tool output shows a position's name as label). Give one of them. Prefer a shared title (https://jurisdictional.org/vocab/position-title/v1) when the page names that office: Alderperson, Assessor, Auditor, City Administrator, City Attorney, City Clerk, City Manager, City Treasurer, Clerk of Court, Commissioner, Coroner, Council Member, Council President, County Administrator, County Commissioner, County Executive, County Supervisor, Deputy Mayor, District Attorney, Finance Director, Fire Chief, Governor, Lieutenant Governor, Mayor, Mayor Pro Tem, Parks and Recreation Director, Planning Director, Police Chief, Public Works Director, School Board Member, Sheriff, Superintendent, Town Clerk, Town Manager, Trustee, Vice Mayor. A title the government prints that is not on this list is still accepted."
+     },
+     "place_type": {
+      "type": "string",
+      "enum": [
+       "library",
+       "park",
+       "school",
+       "community_center"
+      ],
+      "description": "Place only, required: what the place is."
+     },
+     "electing_jurisdiction_id": {
+      "type": "integer",
+      "description": "Position only: the jurisdiction whose voters elect this seat. A district seat names its electoral district, e.g. Solano County Supervisorial District 4 for \"Supervisor, District 4\" on the Board of Supervisors. A seat elected at large names its own government, e.g. the state for its governor, attorney general or other statewide officer, the county for its sheriff, the city for its mayor. Valid levels: county_district, city_council_district, school_board_district, board_of_equalization_district, congressional_district, state_legislative_upper, state_legislative_lower, state, county, place, county_subdivision, consolidated_city, municipal, school_district_unified, school_district_elementary, school_district_secondary, special_district, tribal. The seat's body or agency stays with its own jurisdiction. To set it on an existing position, use propose_change with field_name electing_jurisdiction_id."
+     },
+     "notes": {
+      "type": "string",
+      "description": "Person with new_person: true only, required: why this is a different person from the one on file with the same name."
+     },
+     "classification": {
+      "type": "string",
+      "enum": [
+       "department",
+       "division",
+       "dependent_agency"
+      ],
+      "description": "Agency only: where it sits in its government (docs/ORGANIZATION_MODEL.md). Omitted, it is derived: division with parent_id, department without. dependent_agency (its own charter or board, no parent) is only ever explicit."
+     },
+     "agenda_url": {
+      "type": "string",
+      "description": "Agenda packet or HTML agenda URL. Used for meeting."
+     },
+     "url": {
+      "type": "string",
+      "description": "Body: the body's own web page (its council or commission page), shown live as its website. Page, required: the page's URL (scheme and host lowercased, fragment and trailing slash dropped). Social account, required: the account's link as the page gives it; stored in canonical form (https://x.com/<handle>). Share, intent and post links are refused. A website or url on a host an admin confirmed as taken over is refused, naming the finding (observation id); find the government's current site instead. An empty value still clears a website."
+     },
+     "start_date": {
+      "type": "string",
+      "description": "Person only: ISO-8601 date the tenure began, when the source publishes it. Omit if unknown. A date after today is an error unless incoming is true."
+     },
+     "minutes_url": {
+      "type": "string",
+      "description": "Adopted minutes URL. Used for meeting."
+     },
+     "status": {
+      "type": "string",
+      "description": "Meeting status (scheduled, completed, cancelled, postponed)"
+     },
+     "contact_info": {
+      "type": "string",
+      "description": "Service only: how to reach the people who run it (phone, email, office), as published."
+     },
+     "term_ends_on": {
+      "type": "string",
+      "description": "Person only: ISO-8601 date the term is scheduled to end, when the source publishes it. Omit if unknown."
+     },
+     "timezone": {
+      "type": "string",
+      "description": "IANA timezone of the meeting, e.g. America/Los_Angeles (the default)."
+     },
+     "state": {
+      "type": "string",
+      "description": "Place only: two-letter state of the address."
+     }
+    }
+   }
+  },
+  {
+   "name": "get_change_status",
+   "description": "Check the status of one or more proposed changes by their change IDs. Returns current status (pending, approved, published, rejected) for each. Use this to track contributions after submitting them.",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "change_ids"
+    ],
+    "properties": {
+     "change_ids": {
+      "type": "array",
+      "description": "One or more change_id values returned by propose_change",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "gather",
+   "description": "Fetch a public web page and return its HTML content for data extraction. A PDF returns its extracted text instead, headed with the URL and sha256 to cite; a PDF with no text layer (e.g. a scan) returns an empty-PDF error. Requires sign-in. Reads the page only; it changes no data. Allowed: .gov, .mil, .us, .com, .org and .net domains, plus select agenda-platform domains; other domains are refused. A fetch has an overall limit of 60 seconds and then returns a timeout error. A page that renders no visible text (e.g. a JavaScript-only site) returns an empty-render error; ask the user to paste the page instead. A page the site's robots.txt disallows, or one the site answers with 401, 403 or 429, is not asked for again: read it in the person's own browser and send it as capture. Where the server holds an archived copy of the page, that copy is returned first, headed with its crawl and capture date; pass live: true for a fresh fetch (rosters, people). Scripts, styles and <nav> menus are removed; the page's <header> and <footer> stay, where a site names its government and gives its address, phone and email. A page over 40,000 characters comes in parts: each part ends with the offset of the next.",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "url"
+    ],
+    "properties": {
+     "offset": {
+      "type": "integer",
+      "description": "Character offset to start from, for the next part of a long page (default 0)",
+      "minimum": 0
+     },
+     "live": {
+      "type": "boolean",
+      "description": "Skip any archived copy and fetch the page now (default false)"
+     },
+     "url": {
+      "type": "string",
+      "description": "URL to fetch (.gov/.mil/.us/.com/.org/.net or an allowed agenda-platform domain)"
+     }
+    }
+   }
+  },
+  {
+   "name": "search_services",
+   "description": "Search for public services by name, description, eligibility requirements, or contact information. Can filter by service type.",
+   "inputSchema": {
+    "type": "object",
+    "required": [
+     "query"
+    ],
+    "properties": {
+     "tag": {
+      "type": "string",
+      "description": "Only services carrying this tag (e.g. 'hisp' for High Impact Service Provider designated services)"
+     },
+     "limit": {
+      "default": 10,
+      "maximum": 100,
+      "type": "integer",
+      "description": "Maximum number of results to return",
+      "minimum": 1
+     },
+     "query": {
+      "type": "string",
+      "description": "Search query to match against service name, description, eligibility, or contact info"
+     },
+     "jurisdiction_ids": {
+      "type": "array",
+      "description": "Scope results to services of agencies in these jurisdictions. Each value is a jurisdiction ID (from set_location or search_jurisdictions) or an OCD division id, e.g. ocd-division/country:us/state:ca/county:solano",
+      "items": {
+       "type": [
+        "integer",
+        "string"
+       ]
+      }
+     },
+     "service_type": {
+      "type": "string",
+      "enum": [
+       "health",
+       "education",
+       "housing",
+       "transportation",
+       "employment",
+       "business",
+       "public_safety",
+       "utilities",
+       "recreation",
+       "social_services",
+       "courts",
+       "records",
+       "elections"
+      ],
+      "description": "Filter by service type (e.g., 'health', 'education', 'housing', 'transportation')"
+     }
+    }
+   }
+  },
+  {
+   "name": "get_service_details",
+   "description": "Get comprehensive details for a specific public service by ID, including agency and jurisdiction information.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "integer",
+      "description": "The unique identifier of the service"
+     },
+     "ocd_id": {
+      "type": "string",
+      "description": "Instead of id: the service's public, stable id, ocd-service/<uuid>"
+     },
+     "include_history": {
+      "type": "boolean",
+      "description": "Default false: `sources` lists only the claims behind each field's current value, with `claims_on_file` counting all of them. true lists every claim, oldest first."
+     }
+    }
+   }
+  }
+ ]
+}

@@ -32,7 +32,8 @@ Only Ryan can do, in order:
 4. Decide D6: registry namespace `org.jurisdictional` (DNS check) or `io.github.jurisdictional` (GitHub login).
 5. Done (https://github.com/civicstudio/jurisdictional/pull/162, merged by Ryan 2026-11-19, live): `/privacy` has a contact (support@jurisdictional.org), what sign-in keeps, and retention for captures, feedback and juricode searches.
 6. Approve the plugin icon in `.claude-plugin/` (1024 × 1024, upscaled from a 200 px source); the first portal save fixes it as the listing icon.
-7. Submit the plugin bundle at https://claude.ai/directory/manage → Submit new → Plugin bundle, run Validate, and fix any Blocking finding.
+7. Done (Ryan, 2026-11-20, plugin 0.6.16 at e219ad5): the plugin bundle is submitted at https://claude.ai/directory/manage and in review.
+   Data handling answers: personal data "Reads and stores" (officials' published names, phones, emails and headshots; captures; feedback); no other service; retention "Longer" (contributions are published, captures and feedback kept); not intended for users under 18.
 8. Run every tool through MCP Inspector or as a custom connector, then submit the MCP connector at the same portal with a seeded non-admin test account and three example prompts.
 9. Publish the MCP Registry entry (below) once D6 is set.
 

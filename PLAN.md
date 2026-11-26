@@ -6,7 +6,7 @@ This file says what's done here and links the open issues, so no second plan for
 
 ## Now
 
-Directory submission: https://github.com/civicstudio/jurisdictional/issues/279 (Ryan decides D1, D6 and the D2 details, then submits; D5 is decided: the plugin stays at `jurisdictional/jurisdictional-skill`, Ryan 2026-11-17, confirmed 2026-11-18).
+Directory submission: the plugin bundle was submitted 2026-11-20 (0.6.16) and is in review; the connector and registry entry follow in https://github.com/civicstudio/jurisdictional/issues/279 (Ryan decides D1, D6 and the D2 details; D5 is decided: the plugin stays at `jurisdictional/jurisdictional-skill`, Ryan 2026-11-17, confirmed 2026-11-18).
 Installed on Ryan's machine from this checkout (`claude plugin marketplace add <this repo>`), so edits here are the live skill.
 
 Open issues for this repo (moved from this file and the inbox on 2026-11-20):
@@ -15,7 +15,7 @@ Open issues for this repo (moved from this file and the inbox on 2026-11-20):
 - https://github.com/civicstudio/jurisdictional/issues/281 — an admin county run: `<kind>_page` absences (`plan_page` included), `register_meeting_source`, meeting venue fields.
 - https://github.com/civicstudio/jurisdictional/issues/282 — Vacaville Unified's website, and its roster recheck after 2026-12-11.
 - https://github.com/civicstudio/jurisdictional/issues/283 — decided 2026-11-20: schools are places in their district; the skill says so (0.6.15), and a `/gather` run on Vacaville Unified (TESTING.md T13) closes it.
-- https://github.com/civicstudio/jurisdictional/issues/284 — later: a model-invocable, read-only `juricode` skill.
+- https://github.com/civicstudio/jurisdictional/issues/284 — the model-invocable, read-only `juricode` skill: written 2026-11-23 (`skills/juricode/SKILL.md`, TESTING.md T21, tool path checked on prod); open until T21 runs in a real session.
 
 Done in this repo:
 - Coverage-led contributor flow (0.5.0): every layer graded by rung and tier, three stops with `AskUserQuestion`, `/gather next [state]`; districts graded by their seats.
@@ -30,7 +30,9 @@ Done in this repo:
 - Function-only `agency_type`; examples validate against the data-repo schemas.
 - SKILL.md written against the live tools, detail in `references/`; under 500 lines.
 - Own marketplace, LICENSE, README, `TESTING.md` scenarios.
+- 0.6.17 also: `city_page_missing:<kind>` and `unsourced_value` claim kinds; the README states how the plugin treats government websites (JurisdictionalBot, robots.txt and Crawl-delay, no browser retry against a refusal), matching gather_ex as deployed 2026-11-23; "One site is a complete round" in the guidelines (2026-11-26).
 - Page kinds `notices`, `alerts` and `plan`, meeting venue fields with the `timezone`, `status` and `external_id` rules that keep hand-entered meetings from failing or duplicating, `agency_description_missing` and `services_missing`, core resident services as tags and absences, schools as places, the eight meeting-feed vendors with `event_names` and `set_meeting_source_status`, the agency-website source rule, county and league directories as accepted second sources, TESTING.md T13–T15, and the directory validator's three holds addressed (0.6.15, 2026-11-20).
+- `check_work` with each claimed target's `done_when` and `worth`, the "Started" tier, `gather refused:` errors, confirmed-takeover refusals, `social_accounts` on `import_jurisdiction`, roster start dates, school board trustee areas (`school_board_district`), seat bodies in `explore`, and TESTING.md T16–T20 (0.6.17, 2026-11-22).
 
 Record of runs (history; open work is in the issues above):
 - First live run, 2026-11-17 (Ryan, signed in as admin, `/gather 300 Hemlock St, Vacaville, CA`; every layer served · Gold, so the session worked quality gaps on the VUSD Board of Education, body 4):

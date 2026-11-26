@@ -1,0 +1,1 @@
+{"status":"created","entity_type":"{{input.entity_type}}","id":990001,"name":"{{input.name}}","online_url":"{{input.online_url}}","review_status":"suggested","review":{"status":"pending","change_id":880001,"contributions_url":"https://jurisdictional.org/users/contributions"}}

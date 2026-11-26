@@ -1,0 +1,3 @@
+Details for Solano Resource Conservation District (special_district level)
+
+{"id":86714,"name":"Solano Resource Conservation District","parent":{"id":2532,"name":"Solano"},"state":"CA","flag":null,"level":"special_district","logo":null,"wikipedia_url":null,"population_year":null,"population":null,"ocd_id":null,"legal_basis":null,"government_form":null,"geoid":"206076","agencies":[{"id":152184,"name":"Solano Resource Conservation District"}],"pages":[],"website":"http://www.solanerco.org","elected_seats":[],"seal":null,"social_accounts":[],"agencies_count":1,"children_count":0}

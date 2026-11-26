@@ -1,0 +1,3 @@
+Found 1 agency(ies) matching 'fire'
+
+[{"id":7,"name":"Fire Department","description":"Fire suppression, emergency medical services, and fire prevention","email":null,"phone":"(707) 449-5452","jurisdiction":{"id":70118,"name":"Vacaville","level":"place"},"agency_type":"fire","website_url":"https://www.cityofvacaville.gov/government/fire-department","services_count":4}]

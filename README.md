@@ -21,6 +21,8 @@ Start a new session, then:
 /gather 300 Hemlock St, Vacaville, CA
 ```
 
+Just want to know who represents you? Ask it plainly ("who represents me at 300 Hemlock St, Vacaville, CA?"): the read-only `juricode` skill answers with every government and district at the address and its current representative, with no `/gather` and no sign-in.
+
 Already contributing? `/gather next CA` skips the address and picks the most useful place in California to work on next.
 
 The plugin connects Claude to the Jurisdictional MCP server at `https://jurisdictional.org/mcp`.
@@ -93,7 +95,7 @@ Earlier versions of this plugin read a saved token file; this version signs in t
 
 ## What the plugin sends
 
-The plugin ships no code: it is one skill and the address of Jurisdictional's MCP server, `https://jurisdictional.org/mcp`.
+The plugin ships no code: it is two skills (`gather`, which you run, and the read-only `juricode`, which Claude uses on its own for "who represents me?") and the address of Jurisdictional's MCP server, `https://jurisdictional.org/mcp`.
 Everything it sends goes to that server, run by Civic Studio, and nowhere else.
 
 - **The address or place you ask about**, to find the governments that serve it.
@@ -104,6 +106,21 @@ Everything it sends goes to that server, run by Civic Studio, and nowhere else.
 - **Feedback**, only when you approve the exact text, stored with your account for the team and never published.
 
 What the server records and how long it keeps it: [jurisdictional.org/privacy](https://jurisdictional.org/privacy).
+
+## How it treats government websites
+
+Government websites are public infrastructure, and the plugin reads them lightly.
+
+- Pages are read one at a time, when a person's session needs them, never by crawling a whole site.
+- Every request names itself, `JurisdictionalBot/1.0 (+https://jurisdictional.org/crawling)`, and follows the site's robots.txt, `Crawl-delay` included.
+- An archived Common Crawl copy is read first where one exists, and a page fetched in the last day is reused, so the government's server isn't asked again.
+- Requests to any one site are paced at no more than 12 fetches a minute, and a headless browser runs only to render a page that loaded but needs JavaScript.
+- Only public pages are read: nothing behind a sign-in, and at most 5 MB a page.
+- A page the site's robots.txt disallows, or one the site answers with HTTP 401, 403 or 429, is not asked for again, and never retried in a browser: `gather` says `gather refused:`, and the skill reads that page in your own browser instead, with your say-so, and sends it along as evidence.
+- Every value cites the government page it came from, so anyone can check it against the source.
+- Documents are linked at the government's own copy, never re-hosted, and photos show only after review under a stated license.
+- A government that wants a page left alone, or a value corrected, can write to support@jurisdictional.org.
+
 Terms of use: [jurisdictional.org/terms](https://jurisdictional.org/terms).
 
 ## What you can contribute

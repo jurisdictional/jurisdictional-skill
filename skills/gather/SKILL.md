@@ -95,7 +95,7 @@ If the user provided arguments, use them: `$ARGUMENTS`
 1. Call `set_location` with their address or city.
    If it finds nothing, fall back to `search_jurisdictions(query: "Vacaville", level: "municipal")`, pick the best match, and confirm it with the user.
    If the address looks wrong ("Ave" where the street is "St"), say so and suggest the fix rather than returning nothing.
-2. The **juricode** is the stack of governments that serve the location: federal, state, congressional and state legislative districts, county and county district, city, school district.
+2. The **juricode** is the stack of governments that serve the location: federal, state, congressional and state legislative districts, county and county district, city, city council district, school district and its trustee area (`school_board_district`).
    County subdivisions marked `kind: "non_governing"` are statistical areas, not governments: leave them out.
    Don't stop to present it; Step 2's table is the presentation.
 3. Keep the `jurisdiction_ids`; they scope every later query.
@@ -113,7 +113,7 @@ get_coverage(jurisdiction_id: 3274)      # California
 get_pending_tasks(jurisdiction_id: 70118, limit: 5)
 ```
 
-Include the district layers (congressional, state legislative, county district): their coverage is the seats they elect.
+Include the district layers (congressional, state legislative, county district, city council district, trustee area): their coverage is the seats they elect.
 Skip the federal layer (national, not local) and `non_governing` subdivisions.
 Keep any `task_id`; Step 6 closes them.
 
@@ -126,10 +126,11 @@ Keep any `task_id`; Step 6 closes them.
 | `governed` | agencies and a body, no services | services: what a resident can pay, apply for, report or reserve |
 | `served` | all three | the tier and quality gaps below |
 
-`tier` is the finer grade: `uncovered` → **Bronze** "Claimed" (a governing body) → **Silver** "Structured" (5+ agencies with websites) → **Gold** "Staffed" (that, plus seats with people in them).
+`tier` is the finer grade: `uncovered` → **Bronze** "Started" (a governing body) → **Silver** "Structured" (5+ agencies with websites) → **Gold** "Staffed" (that, plus seats with people in them).
 Past Gold, `quality` names what's missing: agencies without phone, email or website.
 A district's tier is about its seats instead: Gold when every seat it elects has a current holder.
-A county's or school district's `elected_seats` counts only the seats it elects at large (sheriff, assessor); supervisors or trustees elected by district count under their districts, so 0 there doesn't mean the board is empty — `get_body_details` shows who is seated.
+A county's `elected_seats` counts the seats it elects countywide (sheriff, assessor); supervisors elected by district count under their districts, so 0 there doesn't mean the board is empty — `get_body_details` shows who is seated.
+A school board elected by area counts the same way: each trustee counts under their trustee area (`school_board_district`).
 
 **Show the stack as one table**, worst-covered first among the governments, with the single most useful gap for each (this shows the format; every number comes from `get_coverage`):
 
@@ -150,7 +151,11 @@ Show a district by its seats (`counts.elected_seats_held` of `elected_seats`, an
 **Districts** are covered by the seat they elect, linked to the district with `electing_jurisdiction_id` (see [tools.md](references/tools.md)).
 A district with no linked seat is a quick contribution: find the seat on its body (the Assembly, the Board of Supervisors), then link it; `get_coverage` gives the exact call.
 An admin can link a whole county board's or city council's district seats at once with `link_district_seats(parent_geoid)`, dry run first.
-For "who represents me", call `explore(focus: "people", jurisdiction_ids: [<the district layers>])`.
+**A school board elected by area** ("Trustee Area 6", "Zone 3") works the same way.
+Look for the district's trustee-area map: its "Trustee Areas" or redistricting page, or its demographer's ArcGIS map.
+An admin records what is there with `record_dataset_check(dataset: "district_boundaries")`: `layer_published` with the layer `url` and its `district_field`, or `webmap_only`, `pdf_only` or `not_found`.
+Once the areas are imported, an admin links the seats with `link_district_seats(parent_geoid: <the district's NCES id>, parent_level: "school_district")`, dry run first.
+For "who represents me", call `explore(focus: "people", jurisdiction_ids: [<the district layers>])`; each seat comes back with its body.
 
 Then recommend one gap, the lowest rung first, and say what it would change: "California has no services at all — adding the DMV and state tax services would take it from governed to served."
 **When every layer is served · Gold**, the ladder has nothing left to say, so rank what's past it: the largest `quality` gap (the most agencies or bodies missing a phone, email or website), then any district with a seat not linked by `electing_jurisdiction_id`, then a roster with no source or `verified_on`.
@@ -198,6 +203,10 @@ Use `WebSearch` (`site:cityofvacaville.gov departments`) only to find which URL 
    A value from a pasted page is cited with that page's URL, and the `notes` say "pasted by the user from their browser".
    Attach the paste as `capture` (`via: "paste"`, the pasted `text`) on the same writes.
 
+**A `gather refused:` error** means the site's robots.txt disallows the page, or the site answered HTTP 401, 403 or 429.
+The server won't ask for that page again, so don't retry it: read it in the user's browser (1 above) or ask for a paste (2), and send it as `capture` on the write that cites it.
+A `gather_ex rate limit:` error is different: it is our own fetcher's quota, so wait and retry as it says.
+
 Check a browser capture or a paste for a block page too, the same way.
 School district sites on Finalsite, and sites behind Cloudflare, often block `gather` but open in the browser: capture them there, and record a coverage gap only when the page can't be read in the browser either.
 
@@ -216,8 +225,10 @@ At each layer look for names, types, URLs, descriptions, contact info and relati
   An official's office phone and official email come from their bio or roster entry; never a personal or campaign contact.
   Agencies and bodies take them in `import_jurisdiction`; for existing entities or people, `propose_changes` sends every value read on one page (a roster's phones and emails) in one call, up to 50.
   When the page truly publishes none, say so in the summary; an admin records it with `record_field_absence` (the fields it takes are in [tools.md](references/tools.md)).
-- **Social accounts, every layer:** take the official X, Facebook, Instagram, YouTube, LinkedIn and Nextdoor links a page shows (Nextdoor only as an agency page, `nextdoor.com/agency-detail/<state>/<city>/<agency>/`), and write each with `create_entity` (`entity_type: "social_account"`, `url` as the page gives it, `source_url` the page, `jurisdiction_id`).
-  The owner follows the page: a site-wide header or footer link is the government's (no owner); a department page's link is that agency's (`agency_id`); a council page's is the body's (`body_id`); an officeholder's bio page gives `person_id` for their own account, or `position_id` for an office account that passes holder to holder (@MayorOf…).
+- **Social accounts, every layer:** take the official X, Facebook, Instagram, YouTube, LinkedIn and Nextdoor links a page shows (Nextdoor only as an agency page, `nextdoor.com/agency-detail/<state>/<city>/<agency>/`).
+  The owner follows the page: a site-wide header or footer link is the government's; a department page's link is that agency's; a council page's is the body's; an officeholder's bio page gives the person for their own account, or the position for an office account that passes holder to holder (@MayorOf…).
+  In an `import_jurisdiction` call, put each account in `social_accounts` on the item it belongs to: the call itself for the government's, the agency, or the body (`{ref, url, source_url}`; see [tools.md](references/tools.md)).
+  Outside an import, and always for a person or position, write it with `create_entity` (`entity_type: "social_account"`, `url` as the page gives it, `source_url` the page, `jurisdiction_id`, and `agency_id`, `body_id`, `person_id` or `position_id` for the owner).
   Official accounts only: skip vendors, foundations, campaigns and personal accounts, and share, intent or post links.
   With `mcc_social`, own each account by its sample page, read that page with `mcc_read`, and seat-check a bio page's person first.
   An account in a department subdomain's chrome (`hosts` only police.example.gov) is that agency's, even when its tier is core.
@@ -226,6 +237,7 @@ At each layer look for names, types, URLs, descriptions, contact info and relati
   `search_places` first, then `create_entity` (`entity_type: "place"`, `place_type`, `name`, `jurisdiction_id`, `managing_agency_id` when the page names the agency, `source_url`); see [tools.md](references/tools.md).
   A public school is a place (`place_type: "school"`) whose `jurisdiction_id` is its school district, taken from the district's own schools page; it becomes an agency only when its own page lists staff, a phone number and services of its own.
 - **Officials:** read the roster page; note start dates and term ends only when published.
+  A published start date is the date the person began serving in that seat (for a re-elected member, when they first joined, if the page says); pass it as `start_date` on each `reconcile_roster` member or seated person.
   A school board is a body on its school district (`jurisdiction_id` the district, no `agency_id`), with one seat per trustee; seat the trustees as for any body.
 - **Photos, every time:** whenever a page you fetched shows officials (a roster, a bio, a board page), take each matched holder's headshot from the same HTML: the `<img>` whose alt, caption or file name carries the person's name, or the one nearest their name, never from the header, nav, footer or a slider.
   Take the largest size the page offers (`srcset`), keep the alt and caption verbatim, and note any photographer credit next to the image.
@@ -299,7 +311,7 @@ The same goes for `search_bodies`, `search_services`, `search_positions` (by `bo
 | A value already there, confirmed by another page | `propose_change` with the same value and the new `source_url` |
 | Linking a seat to the district that elects it | `create_entity(entity_type: "position", body_id, electing_jurisdiction_id)`, or `propose_change(field_name: "electing_jurisdiction_id")` on an existing seat |
 | Seating a person | `create_entity(entity_type: "person", position_id, source_url, start_date?, term_ends_on?)` |
-| A whole roster changed (admin) | `reconcile_roster` — dry run first, show the plan, then apply |
+| A whole roster changed, or confirming one (admin) | `reconcile_roster`, with each member's published `start_date` — dry run first, show the plan, then apply |
 | Someone left a seat (admin) | `end_tenure` with the page that shows it; otherwise note it for an admin |
 | A body's meeting page on a feed vendor (Legistar, Granicus, eScribe, CivicClerk, AgendaCenter, PrimeGov, OnBase, Chicago's eLMS) | `register_meeting_source(body_id, url, dry_run: true)`, then for real; expect `action: "created"` or `"exists"` |
 | A meeting or agenda item on another platform, or a one-off | `create_entity(entity_type: "meeting", body_id, start_time, timezone, status, external_id, agenda_url, minutes_url, video_url)` (`timezone` and `external_id` every time; see [tools.md](references/tools.md)); the venue goes in `location_name`, `location_address` and `location_room`, not `description` |
@@ -327,6 +339,11 @@ Jurisdiction (exists, from the juricode)
         ├── Body — a board inside a department
         └── Position (an agency role, without a body)
 ```
+
+**A taken-over host is refused.** An error reading `<host> is a confirmed takeover (observation N); find the government's current site` means an admin confirmed that domain no longer belongs to the government, even if search results still title it as the government's site.
+Don't retry it with `www.`, `http://` or another path; the check covers the whole host.
+Look for the government's current site instead (its parent government's page, a state directory, the successor district), and submit that.
+When none turns up, list the attempted URL in the summary as a gap; an admin records it with `record_coverage_gap(reason: "takeover", evidence_url)`.
 
 **`source_url` is the citation; live links are separate.** Pass the page you read as `source_url`, the agency's own page as `website_url`, and the service's action link as `online_url` — never the list page where you found them.
 Both links are live with no review.
@@ -401,9 +418,10 @@ In this order:
 
 1. **Another government at this address** below `served` or below Gold, from Step 2's table. The user lives there, so the gap is theirs.
 2. **Claimed work.** Anywhere else, pick targets with `claim_work` rather than from a list, so no one else is handed the same gap: `claim_work(kind: "no_agencies", state: "CA", n: 3)` gives the largest places and counties with no agencies yet.
-   The other kinds are `jurisdiction_website_missing`, `agency_phone_missing`, `agency_description_missing`, `services_missing` and `statewide_seat_unlinked`, and the county kinds, website first: `county_website_missing`, `county_body_missing`, `county_seats_unheld`, `county_page_missing:<kind>` and `county_social_missing` (see [tools.md](references/tools.md)).
-   Each target is leased to the user for 8 hours and carries a `lease_id` and a `hint` naming the write that fills it (`propose_change phone`); that write ends the lease on its own.
+   The other kinds are `jurisdiction_website_missing`, `agency_phone_missing`, `agency_description_missing`, `services_missing` and `statewide_seat_unlinked` (admins also have `website_check_missing`), and the county kinds, website first: `county_website_missing`, `county_body_missing`, `county_seats_unheld`, `county_page_missing:<kind>` and `county_social_missing`; the city page kinds `city_page_missing:<kind>`; and `unsourced_value`, a value nobody sourced, written to the record its `field` names (see [tools.md](references/tools.md)).
+   Each target is leased to the user for 8 hours and carries a `lease_id`, a `hint` naming the write that fills it (`propose_change phone`), `done_when` (what counts as done) and `worth` (the field it fills, and the user's credit as contributor once it is accepted); that write ends the lease on its own.
    Once the user picks one, `release_work` the leases on the others straight away.
+   After the write, call `check_work(lease_ids: [<the lease>])` before offering the next target: `completed` means the target counted, so tell the user; a target still `open` needs the write its `hint` names.
    `claim_work` needs sign-in; if the user isn't signed in, offer it, as in the preflight.
 3. **Where the state stands**, for orientation only: `get_next_uncovered(state: "CA", level: "place", coverage: "governed", limit: 5)` shows the biggest places with no services yet, and `coverage: "agencies"` those with no council.
    It leases nothing and hands every caller the same rows, so prefer a claimed target when both fit.
@@ -426,4 +444,6 @@ Offer two or three with `AskUserQuestion`, each with what it's missing ("<name>,
 - **Respect the user's knowledge.** If they say "that department was reorganized last year", believe them, and ask where it's published.
 - **Post as you go.** A contribution is written when its page has been read. Do not batch the jurisdiction for one submission at the end.
 - **Be incremental.** Five verified agencies are worth more than thirty unverified ones.
+- **One site is a complete round.** Work one government's own site at a time, a few claimed targets per session; smaller batches are the expected pace, never a quota of agencies to reach.
+  `import_jurisdiction` is one government whose pages are already read, never a way to ship many towns at once.
 - **Local files are optional.** If the user wants a local record, write JSON per [schema.md](schema.md). The submission is the API call, not the file.
