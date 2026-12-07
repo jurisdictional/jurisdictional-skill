@@ -1,7 +1,8 @@
 # CLAUDE.md
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-Start with [PLAN.md](../PLAN.md).
+Start with [PLAN.md](../PLAN.md); maintainers also read `CLAUDE.local.md` (gitignored).
+This repo is public: keep internal plans, decisions, private links and product details out of tracked files.
 This file is repo guidance, not part of the plugin.
 The plugin is the `plugin/` folder, which is what the directory gets: the directory refuses `CLAUDE.md`, `AGENTS.md` and `.jsonl` files from unverified organizations, so they stay outside `plugin/` (0.6.18, after the 0.6.17 refusal).
 
@@ -9,7 +10,7 @@ The plugin is the `plugin/` folder, which is what the directory gets: the direct
 
 A Claude Code plugin for [jurisdictional.org](https://jurisdictional.org) containing the `gather` skill (user-invoked) and the read-only `juricode` skill (model-invoked) — a conversational interface for exploring local government structure and contributing sourced civic data.
 
-The skill is a thin client of the Jurisdictional MCP server (`~/workspace/jurisdictional`, `lib/jurisdictional/mcp/tools/`).
+The skill is a thin client of the Jurisdictional MCP server at https://jurisdictional.org/mcp.
 The server's live `tools/list` is the source of truth for tool names, fields and enums; when it and this repo disagree, fix this repo.
 
 ## Repository Structure
@@ -33,7 +34,7 @@ The server's live `tools/list` is the source of truth for tool names, fields and
 - **Auth**: the server implements MCP authorization (OAuth with dynamic client registration). Read tools are public; a write without a token gets HTTP 401 with `WWW-Authenticate`, but anonymous connects never 401, so `/mcp` doesn't offer Authenticate: sign in with `claude mcp login plugin:jurisdictional:jurisdictional` in a real terminal, then start a new session (verified 2026-11-16). The plugin ships no scripts, `bin/`, or `headersHelper`, and never tells users to read a token or key from their machine: the directory accepts those only from Verified organizations, so keep it that way.
 - **Directory rules (unverified org)**: `allowed-tools` stays at `Read, Grep, Glob`; only Markdown, text, JSON, YAML and images in `plugin/` (no `CLAUDE.md`, `AGENTS.md`, `.claude/rules` or `.jsonl`); no line that downloads and runs a script in any shipped file (link the vendor's install page instead); quote YAML frontmatter values that start with `[` or contain `#`.
 - **Writes**: `create_entity` and `import_jurisdiction` apply live; `propose_change` queues for review, or corroborates when the value is unchanged.
-- **Provenance**: values come from the government's own page — fetched with `gather`, an archived capture (`mcc_read` from the local Common Crawl server in `~/workspace/municipal-common-crawl`, or `gather`'s archived copy; cited with the capture date), the user's browser, or the user's paste — or from the user's own knowledge. A county or state municipal league directory is accepted when the government's own site lacks the value, but `.gov` and official municipal pages come first. Never news, search snippets or training data.
+- **Provenance**: values come from the government's own page — fetched with `gather`, an archived capture (`gather`'s archived copy, or `mcc_read` where a local Common Crawl server is set up; cited with the capture date), the user's browser, or the user's paste — or from the user's own knowledge. A county or state municipal league directory is accepted when the government's own site lacks the value, but `.gov` and official municipal pages come first. Never news, search snippets or training data.
 
 ## When Modifying the Skill
 
