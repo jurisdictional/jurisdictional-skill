@@ -7,8 +7,8 @@ This file says what's done here and links the open issues, so no second plan for
 ## Now
 
 Directory submission: 0.6.17 (f30b8f3) was refused on 2026-11-26 by the directory's automatic policy check, for two findings.
-0.6.18 answers both and is ready to push: the plugin moved to `plugin/` (the marketplace `source` is `./plugin`), so the repo's `.claude/CLAUDE.md` and the eval `.jsonl` stay outside what is submitted; and the README no longer mentions a saved token file or a header key, since the plugin signs in only through the browser.
-Next: push, then submit the `plugin/` folder (not the repo root) and validate in the submission form before submitting.
+0.6.18 answers both (https://github.com/jurisdictional/jurisdictional-skill/pull/1, merged), and 0.6.19 is the current version: the plugin moved to `plugin/` (the marketplace `source` is `./plugin`), so the repo's `.claude/CLAUDE.md` and the eval `.jsonl` stay outside what is submitted; and the README no longer mentions a saved token file or a header key, since the plugin signs in only through the browser.
+Next (Ryan): submit the `plugin/` folder (not the repo root) and validate in the submission form before submitting.
 The connector and registry entry follow in https://github.com/civicstudio/jurisdictional/issues/279 (Ryan decides D1, D6 and the D2 details; D5 is decided: the plugin stays at `jurisdictional/jurisdictional-skill`, Ryan 2026-11-17, confirmed 2026-11-18).
 
 Installed on Ryan's machine from this checkout (`claude plugin marketplace add <this repo>`), so edits under `plugin/` are the live skill.
@@ -22,6 +22,7 @@ Open issues for this repo (moved from this file and the inbox on 2026-11-20):
 - https://github.com/civicstudio/jurisdictional/issues/284 — the model-invocable, read-only `juricode` skill: written 2026-11-23 (`skills/juricode/SKILL.md`, TESTING.md T21, tool path checked on prod); open until T21 runs in a real session.
 
 Done in this repo:
+- 0.6.19 (2026-12-07): juricode keeps the court layers (`federal_judicial_circuit`, `federal_judicial_district`, `state_appellate_district`) out of `explore(people)`, names courts in one line, and never answers from a truncated list; gather skips court layers; tools.md level with jurisdictional main (school-district headshots `public-domain`, place-field refusal, `.edu` and PDF text in `gather`, `seats`, demand-ordered `claim_work`, `list_searched_gaps`, admin-only `get_data_source`, the `submit_image` rate limit); evals 01 and 03 grade the court layers; LICENSE names Civic Studio LLC.
 - Coverage-led contributor flow (0.5.0): every layer graded by rung and tier, three stops with `AskUserQuestion`, `/gather next [state]`; districts graded by their seats.
 - Directory-ready (0.6.0): no scripts, `bin/` or `headersHelper`; `allowed-tools: Read, Grep, Glob`; badge icon; listing URLs in `plugin.json`, including `termsOfServiceUrl`.
 - Sign-in is the server's OAuth: `claude mcp login plugin:jurisdictional:jurisdictional` in a real terminal, then a new session (verified 2026-11-16). `/mcp` doesn't offer Authenticate, because anonymous connects never 401.
