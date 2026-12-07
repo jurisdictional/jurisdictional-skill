@@ -6,8 +6,12 @@ This file says what's done here and links the open issues, so no second plan for
 
 ## Now
 
-Directory submission: the plugin bundle was submitted 2026-11-20 (0.6.16) and is in review; the connector and registry entry follow in https://github.com/civicstudio/jurisdictional/issues/279 (Ryan decides D1, D6 and the D2 details; D5 is decided: the plugin stays at `jurisdictional/jurisdictional-skill`, Ryan 2026-11-17, confirmed 2026-11-18).
-Installed on Ryan's machine from this checkout (`claude plugin marketplace add <this repo>`), so edits here are the live skill.
+Directory submission: 0.6.17 (f30b8f3) was refused on 2026-11-26 by the directory's automatic policy check, for two findings.
+0.6.18 answers both and is ready to push: the plugin moved to `plugin/` (the marketplace `source` is `./plugin`), so the repo's `.claude/CLAUDE.md` and the eval `.jsonl` stay outside what is submitted; and the README no longer mentions a saved token file or a header key, since the plugin signs in only through the browser.
+Next: push, then submit the `plugin/` folder (not the repo root) and validate in the submission form before submitting.
+The connector and registry entry follow in https://github.com/civicstudio/jurisdictional/issues/279 (Ryan decides D1, D6 and the D2 details; D5 is decided: the plugin stays at `jurisdictional/jurisdictional-skill`, Ryan 2026-11-17, confirmed 2026-11-18).
+
+Installed on Ryan's machine from this checkout (`claude plugin marketplace add <this repo>`), so edits under `plugin/` are the live skill.
 
 Open issues for this repo (moved from this file and the inbox on 2026-11-20):
 - https://github.com/civicstudio/jurisdictional/issues/279 — submit the plugin bundle and the MCP connector to the directory.

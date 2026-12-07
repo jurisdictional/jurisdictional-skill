@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "jurisdictional",
-      "source": "./",
+      "source": "./plugin",
       "description": "Explore the governments that serve an address and contribute sourced civic data to jurisdictional.org"
     }
   ]

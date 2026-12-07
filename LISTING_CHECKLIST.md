@@ -15,7 +15,7 @@ Checked 2026-11-17, plugin 0.6.6; the portal's Validate on 2026-11-20 passed wit
 
 Done:
 
-- `claude plugin validate --strict .` and `--strict .claude-plugin/marketplace.json` both pass with no warnings.
+- `claude plugin validate --strict plugin` and `--strict .claude-plugin/marketplace.json` both pass with no warnings.
 - Listing URLs in `plugin.json` all answer 200: homepage, documentation (`/skill`), support, privacy, terms, repository; author URL https://civic.studio.
 - Every tool on production has a `title` and its hint: 21 anonymous tools, all `readOnlyHint: true`; signed-in writes carry `readOnlyHint: false` with `destructiveHint`, and admin-only tools are listed to admins only.
 - Tool descriptions are free of internal names (jurisdictional 3e5df62e, 034af4d8).
@@ -53,7 +53,7 @@ Only Ryan can do, in order:
 ### Done
 
 - Own marketplace: `.claude-plugin/marketplace.json` passes `claude plugin validate --strict .claude-plugin/marketplace.json` (2026-11-17). Install is two commands: `/plugin marketplace add jurisdictional/jurisdictional-skill`, `/plugin install jurisdictional@jurisdictional`. Doc: https://code.claude.com/docs/en/plugins/publish
-- Plugin: `claude plugin validate --strict .` passes with no warnings (2026-11-17). The repo's Claude Code guidance moved from the root `CLAUDE.md` to `.claude/CLAUDE.md`, which Claude Code still reads as project memory; the validator warns about a root `CLAUDE.md` in a plugin.
+- Plugin: `claude plugin validate --strict plugin` passes with no warnings (2026-11-17). The repo's Claude Code guidance moved from the root `CLAUDE.md` to `.claude/CLAUDE.md`, which Claude Code still reads as project memory; the validator warns about a root `CLAUDE.md` in a plugin.
 - Plugin manifest: `name` is kebab-case with no reserved word; `version`, `description`, `author` (Civic Studio, https://civic.studio), `homepage`, `repository`, `license`, `keywords`, `documentationUrl`, `supportUrl`, `privacyPolicyUrl` and `termsOfServiceUrl` set. Field reference: https://code.claude.com/docs/en/plugins/manifest-reference
 - `LICENSE` (MIT), README well over 40 words with the install line and a "What the plugin sends" section. Checklist: https://claude.com/docs/plugins/pre-submission-checklist
 - No `.DS_Store`, scripts, `bin/`, `headersHelper`, launchers or lockfiles; only Markdown, JSON, plain text and one PNG. `.mcp.json` is one `type: http` server at an `https://` URL with no headers. The directory accepts `headersHelper`, `bin/` and scripts only from Verified organizations (validator feedback, 2026-11-16).
