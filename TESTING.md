@@ -9,20 +9,28 @@ They line up with the evals in the platform's listing plan (`docs/OFFICIAL_SKILL
 Validate the manifests:
 
 ```
-claude plugin validate --strict .
+claude plugin validate --strict plugin
 claude plugin validate --strict .claude-plugin/marketplace.json
 ```
 
 Both pass with no warnings.
-The repo's guidance for Claude Code lives in `.claude/CLAUDE.md`, not at the root, because the validator warns about a root `CLAUDE.md` in a plugin.
+The plugin is the `plugin/` folder; this repo's `.claude/CLAUDE.md` and the eval suite stay outside it, because the directory refuses `CLAUDE.md` and `.jsonl` files from unverified organizations.
+
+Run the eval suite from a throwaway copy, since `claude plugin eval` reads cases only from inside the plugin folder and refuses a symlink that points out of it:
+
+```
+d=$(mktemp -d) && cp -R plugin/. "$d" && cp -R evals "$d/evals" && claude plugin eval "$d"
+```
+
+Case 09 passed this way on 2026-12-07.
 
 Check the connection with a clean home directory, so your own MCP config can't mask the plugin's.
 From this repo, in a real terminal (not `!`, which can't complete the browser sign-in), make an empty directory such as `/tmp/jurisdictional-home`, then run each command with `HOME` set to it:
 
 ```
-claude --plugin-dir . mcp list          # expect: plugin:jurisdictional:jurisdictional ... ✔ Connected
-claude --plugin-dir . mcp login plugin:jurisdictional:jurisdictional   # browser sign-in
-claude --plugin-dir . mcp list          # expect: ✔ Connected, now signed in
+claude --plugin-dir plugin mcp list          # expect: plugin:jurisdictional:jurisdictional ... ✔ Connected
+claude --plugin-dir plugin mcp login plugin:jurisdictional:jurisdictional   # browser sign-in
+claude --plugin-dir plugin mcp list          # expect: ✔ Connected, now signed in
 ```
 
 Delete the directory afterwards.
