@@ -2,7 +2,7 @@
  "tools": [
   {
    "name": "set_location",
-   "description": "Set the user's location by street address or coordinates. Returns the geocode (lat/lng) and juricode \u2014 a stack of jurisdiction IDs from federal down to municipal. Use the returned jurisdiction_ids to scope subsequent search queries. The juricode holds every layer, unfiltered. County subdivisions (level \"county_subdivision\") may be statistical areas that govern nothing (e.g. a California census county division), not towns or townships. Each one carries census_funcstat, census_lsad, kind and kind_label: kind is \"governing\" (Census FUNCSTAT A, an active town/township government), \"non_governing\" (statistical or inactive) or \"unclassified\" (no FUNCSTAT stored yet); kind_label names it (e.g. \"Charter Township\", \"Census County Division\"). Jurisdictional's own address pages hide non_governing county subdivisions; filter on kind to match them.",
+   "description": "Set the user's location by street address or coordinates. Returns the geocode (lat/lng) and juricode — a stack of jurisdiction IDs from federal down to municipal. Use the returned jurisdiction_ids to scope subsequent search queries. The juricode holds every layer, unfiltered. geocode.matched_address is the address the geocoder matched; when it is not the one given (\"300 Hemlock Ave\" matching \"300 HEMLOCK ST\"), a note says the results are for the matched address. County subdivisions (level \"county_subdivision\") may be statistical areas that govern nothing (e.g. a California census county division), not towns or townships. Each one carries census_funcstat, census_lsad, kind and kind_label: kind is \"governing\" (Census FUNCSTAT A, an active town/township government), \"non_governing\" (statistical or inactive) or \"unclassified\" (no FUNCSTAT stored yet); kind_label names it (e.g. \"Charter Township\", \"Census County Division\"). Jurisdictional's own address pages hide non_governing county subdivisions; filter on kind to match them.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -27,23 +27,23 @@
   },
   {
    "name": "explore",
-   "description": "Search civic data with jurisdiction scoping and topic filtering. Pass jurisdiction_ids from set_location to scope results to relevant governments. Use focus to choose entity type and topic to narrow by subject area. With focus \"people\", a district's people are the holders of the seats it elects (electing_jurisdiction_id), e.g. the supervisor for a supervisorial district. A seat a district elects belongs only to that district, so a state brings its governor, statewide officers and U.S. senators, not every legislator; passing the whole juricode answers who represents that address in one call. Only people who hold a position there today are listed. Each current position carries position_id and electing_jurisdiction_id. With focus \"governance\": County subdivisions (level \"county_subdivision\") may be statistical areas that govern nothing (e.g. a California census county division), not towns or townships. Each one carries census_funcstat, census_lsad, kind and kind_label: kind is \"governing\" (Census FUNCSTAT A, an active town/township government), \"non_governing\" (statistical or inactive) or \"unclassified\" (no FUNCSTAT stored yet); kind_label names it (e.g. \"Charter Township\", \"Census County Division\"). Jurisdictional's own address pages hide non_governing county subdivisions; filter on kind to match them.",
+   "description": "Search civic data with jurisdiction scoping and topic filtering. Pass jurisdiction_ids from set_location to scope results to relevant governments. Use focus to choose entity type and topic to narrow by subject area. With focus \"people\", a district's people are the holders of the seats it elects (electing_jurisdiction_id), e.g. the supervisor for a supervisorial district. A seat a district elects belongs only to that district, so a state brings its governor, statewide officers and U.S. senators, not every legislator; passing the whole juricode answers who represents that address in one call. Only people who hold a position there today are listed. Each current position carries position_id and electing_jurisdiction_id. When the results fill limit, the summary gives the total that match and structuredContent says truncated: true, with total, returned and limit; raise limit (at most 50) or narrow the query for the rest. With focus \"governance\": County subdivisions (level \"county_subdivision\") may be statistical areas that govern nothing (e.g. a California census county division), not towns or townships. Each one carries census_funcstat, census_lsad, kind and kind_label: kind is \"governing\" (Census FUNCSTAT A, an active town/township government), \"non_governing\" (statistical or inactive) or \"unclassified\" (no FUNCSTAT stored yet); kind_label names it (e.g. \"Charter Township\", \"Census County Division\"). Jurisdictional's own address pages hide non_governing county subdivisions; filter on kind to match them.",
    "inputSchema": {
     "type": "object",
     "required": [
      "focus"
     ],
     "properties": {
+     "query": {
+      "type": "string",
+      "description": "Free text search within the chosen focus (optional)"
+     },
      "limit": {
       "default": 10,
       "maximum": 50,
       "type": "integer",
       "description": "Maximum number of results",
       "minimum": 1
-     },
-     "query": {
-      "type": "string",
-      "description": "Free text search within the chosen focus (optional)"
      },
      "topic": {
       "type": "string",
@@ -63,13 +63,6 @@
       ],
       "description": "Subject area filter (optional)"
      },
-     "jurisdiction_ids": {
-      "type": "array",
-      "description": "Jurisdiction IDs to scope results (from set_location). Omit to search all jurisdictions.",
-      "items": {
-       "type": "integer"
-      }
-     },
      "focus": {
       "type": "string",
       "enum": [
@@ -80,6 +73,13 @@
        "governance"
       ],
       "description": "What type of entity to search"
+     },
+     "jurisdiction_ids": {
+      "type": "array",
+      "description": "Jurisdiction IDs to scope results (from set_location). Omit to search all jurisdictions.",
+      "items": {
+       "type": "integer"
+      }
      }
     }
    }
@@ -107,6 +107,8 @@
       "type": "string",
       "enum": [
        "federal",
+       "federal_judicial_circuit",
+       "federal_judicial_district",
        "state",
        "county",
        "county_district",
@@ -117,6 +119,7 @@
        "state_legislative_upper",
        "state_legislative_lower",
        "board_of_equalization_district",
+       "state_appellate_district",
        "county_subdivision",
        "consolidated_city",
        "school_district_unified",
@@ -131,16 +134,16 @@
       ],
       "description": "Filter by jurisdiction level (optional). Cities are \"place\"; \"municipal\" matches places too."
      },
+     "query": {
+      "type": "string",
+      "description": "Search query (jurisdiction name or partial name)"
+     },
      "limit": {
       "default": 10,
       "maximum": 100,
       "type": "integer",
       "description": "Maximum number of results to return",
       "minimum": 1
-     },
-     "query": {
-      "type": "string",
-      "description": "Search query (jurisdiction name or partial name)"
      }
     }
    }
@@ -193,7 +196,7 @@
   },
   {
    "name": "get_pending_tasks",
-   "description": "Get prioritized sourcing tasks for a jurisdiction \u2014 specific things jurisdictional.org needs help with. Returns tasks like 'verify the water district phone number' or 'find the city council meeting schedule'. Use this to show users concrete ways they can contribute for their area. A stored task has an id: submit it with submit_sourcing_result. With no stored task, it returns the jurisdiction's coverage gaps instead, with no task id, naming the agencies that still lack a phone or website (leaving out those with a value already in review): write those with propose_change or import_jurisdiction, after claim_work so no one else takes the same gap.",
+   "description": "Get prioritized sourcing tasks for a jurisdiction — specific things jurisdictional.org needs help with. Returns tasks like 'verify the water district phone number' or 'find the city council meeting schedule'. Use this to show users concrete ways they can contribute for their area. A stored task has an id: submit it with submit_sourcing_result. With no stored task, it returns the jurisdiction's coverage gaps instead, with no task id, naming the agencies that still lack a phone or website (leaving out those with a value already in review): write those with propose_change or import_jurisdiction, after claim_work so no one else takes the same gap.",
    "inputSchema": {
     "type": "object",
     "required": [
@@ -247,7 +250,7 @@
   },
   {
    "name": "get_next_uncovered",
-   "description": "Returns the highest-priority jurisdictions at a coverage level (default: zero agencies) \u2014 the best next targets for data gathering. Ordered by population (largest first, unknown population last, then name) for every coverage; special districts, which have no population, by whether they have a Census website, then name. For level place it returns only places with a government of their own (Census FUNCSTAT A or B), never census-designated places, and for level county only counties with a government (FUNCSTAT A, B or G: not abolished, consolidated, fictitious or statistical), and for level county_subdivision (alias township) only active MCD governments (FUNCSTAT A: never the F, S or N shadows of a city such as Chicago or Detroit), unless include_statistical is true. Each row carries its website on file, the registered .gov domains linked to it (start there) and its agency count. Use this to answer 'what should I gather next?' for a state or overall. Skips jurisdictions with an active coverage gap (recorded as blocked, retry_after in the future) unless include_gaps is true; a gap stops counting once the jurisdiction has agencies, or once anything is gathered for it after the gap was recorded. At coverage none it also skips places and counties someone holds through claim_work. This list is read-only and the same for everyone: to gather one without colliding with another contributor, claim it with claim_work (kind no_agencies).",
+   "description": "Returns the highest-priority jurisdictions at a coverage level (default: zero agencies) — the best next targets for data gathering. Ordered by population (largest first, unknown population last, then name) for every coverage; special districts, which have no population, by whether they have a Census website, then name. For level place it returns only places with a government of their own (Census FUNCSTAT A or B), never census-designated places, and for level county only counties with a government (FUNCSTAT A, B or G: not abolished, consolidated, fictitious or statistical), and for level county_subdivision (alias township) only active MCD governments (FUNCSTAT A: never the F, S or N shadows of a city such as Chicago or Detroit), unless include_statistical is true. Each row carries its website on file, the registered .gov domains linked to it (start there) and its agency count. Use this to answer 'what should I gather next?' for a state or overall. Skips jurisdictions with an active coverage gap (recorded as blocked, retry_after in the future) unless include_gaps is true; a gap stops counting once the jurisdiction has agencies, or once anything is gathered for it after the gap was recorded. At coverage none it also skips places and counties someone holds through claim_work. This list is read-only and the same for everyone: to gather one without colliding with another contributor, claim it with claim_work (kind no_agencies).",
    "inputSchema": {
     "type": "object",
     "required": [],
@@ -281,13 +284,6 @@
       ],
       "description": "Jurisdiction level to filter by (optional). Defaults to place. township is an alias for county_subdivision (towns and townships). school_district means every school level: unified, elementary, secondary and administrative areas. special_district rows have no population: those with a Census website come first, then by name."
      },
-     "limit": {
-      "default": 5,
-      "maximum": 20,
-      "type": "integer",
-      "description": "How many uncovered jurisdictions to return",
-      "minimum": 1
-     },
      "coverage": {
       "type": "string",
       "enum": [
@@ -297,6 +293,13 @@
        "served"
       ],
       "description": "Coverage level to return (default none). none = no agencies; agencies = agencies but no council or board; governed = agencies and a body but no services; served = all three. A state's body is its legislature. Use agencies or governed to queue thin places for backfill."
+     },
+     "limit": {
+      "default": 5,
+      "maximum": 20,
+      "type": "integer",
+      "description": "How many uncovered jurisdictions to return",
+      "minimum": 1
      },
      "include_statistical": {
       "default": false,
@@ -320,16 +323,16 @@
      "query"
     ],
     "properties": {
+     "query": {
+      "type": "string",
+      "description": "Search query to match against agency name, description, phone, or email"
+     },
      "limit": {
       "default": 10,
       "maximum": 100,
       "type": "integer",
       "description": "Maximum number of results to return",
       "minimum": 1
-     },
-     "query": {
-      "type": "string",
-      "description": "Search query to match against agency name, description, phone, or email"
      },
      "jurisdiction_ids": {
       "type": "array",
@@ -439,16 +442,16 @@
       "type": "string",
       "description": "Only services carrying this tag (e.g. 'hisp' for High Impact Service Provider designated services)"
      },
+     "query": {
+      "type": "string",
+      "description": "Search query to match against service name, description, eligibility, or contact info"
+     },
      "limit": {
       "default": 10,
       "maximum": 100,
       "type": "integer",
       "description": "Maximum number of results to return",
       "minimum": 1
-     },
-     "query": {
-      "type": "string",
-      "description": "Search query to match against service name, description, eligibility, or contact info"
      },
      "jurisdiction_ids": {
       "type": "array",
@@ -475,7 +478,10 @@
        "social_services",
        "courts",
        "records",
-       "elections"
+       "elections",
+       "taxes",
+       "permits",
+       "government"
       ],
       "description": "Filter by service type (e.g., 'health', 'education', 'housing', 'transportation')"
      }
@@ -540,16 +546,16 @@
      "query"
     ],
     "properties": {
+     "query": {
+      "type": "string",
+      "description": "Search query to match against place name, description or city"
+     },
      "limit": {
       "default": 10,
       "maximum": 100,
       "type": "integer",
       "description": "Maximum number of results to return",
       "minimum": 1
-     },
-     "query": {
-      "type": "string",
-      "description": "Search query to match against place name, description or city"
      },
      "jurisdiction_ids": {
       "type": "array",
@@ -564,7 +570,8 @@
        "library",
        "park",
        "school",
-       "community_center"
+       "community_center",
+       "courthouse"
       ],
       "description": "Filter by place type"
      }
@@ -580,16 +587,16 @@
      "query"
     ],
     "properties": {
+     "query": {
+      "type": "string",
+      "description": "Search query to match against first name, last name, position, or email. Names match ignoring case, accents and apostrophes (OConnor finds O'Connor)."
+     },
      "limit": {
       "default": 10,
       "maximum": 100,
       "type": "integer",
       "description": "Maximum number of results to return",
       "minimum": 1
-     },
-     "query": {
-      "type": "string",
-      "description": "Search query to match against first name, last name, position, or email. Names match ignoring case, accents and apostrophes (OConnor finds O'Connor)."
      },
      "jurisdiction_ids": {
       "type": "array",
@@ -638,16 +645,16 @@
      "query"
     ],
     "properties": {
+     "query": {
+      "type": "string",
+      "description": "Search query to match against body name, source, or legislative type"
+     },
      "limit": {
       "default": 10,
       "maximum": 100,
       "type": "integer",
       "description": "Maximum number of results to return",
       "minimum": 1
-     },
-     "query": {
-      "type": "string",
-      "description": "Search query to match against body name, source, or legislative type"
      },
      "jurisdiction_ids": {
       "type": "array",
@@ -672,16 +679,16 @@
    "inputSchema": {
     "type": "object",
     "properties": {
+     "query": {
+      "type": "string",
+      "description": "Search query to match against position label or role (optional if body_id provided)"
+     },
      "limit": {
       "default": 20,
       "maximum": 100,
       "type": "integer",
       "description": "Maximum number of results to return",
       "minimum": 1
-     },
-     "query": {
-      "type": "string",
-      "description": "Search query to match against position label or role (optional if body_id provided)"
      },
      "jurisdiction_ids": {
       "type": "array",
@@ -726,14 +733,29 @@
    }
   },
   {
-   "name": "get_data_source",
-   "description": "The outside data sources Jurisdictional is built on (Census TIGER, the Census of Governments, the .gov registry, OCD division ids, official sites and others): publisher, trust tier, roles, license terms, recorded runs and how many rows cite each. With key, one source in full, adding every run, live counts, the standards it joins on and calls to check it; without key, the list. The key is the same source_key the write tools take.",
+   "name": "list_searched_gaps",
+   "description": "Read-only. The governments people look up most (address lookups that landed in them over the last 30 days, from jurisdictional.org, the API including civic.bot, and MCP; civic.bot's example landmarks don't count) with what each is still missing: no website, no agencies, no services, services with no service_type, no governing body, no seats. Each gap names the claim_work kind that fills it, when there is one. Use it to answer 'where would gathering help the most people?'. Only counts per government are shown, never an address, and a government needs at least 2 lookups to be listed. claim_work already serves its targets most-searched first.",
    "inputSchema": {
     "type": "object",
     "properties": {
-     "key": {
+     "state": {
       "type": "string",
-      "description": "A source key, e.g. census_tiger or municipal_official_sites. Omit for the list."
+      "description": "Two-letter state, e.g. 'CA'. Omit for all."
+     },
+     "limit": {
+      "maximum": 100,
+      "type": "integer",
+      "description": "Default 25, at most 100",
+      "minimum": 1
+     },
+     "min_searches": {
+      "type": "integer",
+      "description": "Lookups in 30 days to be listed (default 2, at least 2)",
+      "minimum": 2
+     },
+     "gaps_only": {
+      "type": "boolean",
+      "description": "Default true: leave out governments with nothing missing"
      }
     }
    }

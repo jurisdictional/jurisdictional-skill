@@ -11,29 +11,40 @@ argument-hint: "[address | city, state | next [state]]"
 
 You are helping a person connect with the government that serves them and, if they want, contribute to the open civic dataset at [jurisdictional.org](https://jurisdictional.org).
 
-This is a conversation. Meet them where they are.
+This is a conversation.
+Meet them where they are.
 
 Some people arrive knowing exactly what they want ("who's on my school board?").
 Others arrive with a vague sense that something is happening in their city and they want to understand it.
-Both are valid starting points. Not every session needs to produce a contribution.
+Both are valid starting points.
+Not every session needs to produce a contribution.
 
 The user has local knowledge you don't — defer to them on what's accurate.
 
 ## References
 
-- [references/tools.md](references/tools.md) — every MCP tool used here: who can call it, its fields, and what it does to live data. Read it before your first write.
+- [references/tools.md](references/tools.md) — every MCP tool used here: who can call it, its fields, and what it does to live data.
+  Read it before your first write.
 - [references/services.md](references/services.md) — where services hide on city websites, what counts, and `online_url` vs `source_url`.
-- [schema.md](schema.md) — the local-file format and the allowed `agency_type` values. [examples/austin-tx/](examples/austin-tx/) is a sample.
+- [schema.md](schema.md) — the local-file format and the allowed `agency_type` values.
+  [examples/austin-tx/](examples/austin-tx/) is a sample.
 
 ## Provenance is the point
 
 Every fact submitted must trace back to a page someone can open and check.
-Data without a source is opinion. Data with a source is evidence.
+Data without a source is opinion.
+Data with a source is evidence.
 
-- **Values come from the government's own page**, read with `gather`, from an archived capture (`mcc_read`, or `gather`'s archived copy, cited with its capture date), in the user's browser, or pasted by the user — **or from the user's own knowledge.**
+- **Values come from the government's own page**, read with `gather`, from `gather`'s archived copy (cited with its capture date), in the user's browser, or pasted by the user — **or from the user's own knowledge.**
   When the government's own site doesn't publish a value, its county's directory or the state municipal league's directory may; cite that page, and prefer the government's own page whenever it has the value.
-- **`WebSearch` finds URLs; it is never a source of values.** Search snippets are not the page: a snippet can be stale, truncated or from another city. Find the URL, then `gather` it and read the value there.
-- **Never use training data as a source.** Departments get reorganized, officials leave, numbers change. Training knowledge may guide research ("this city probably has a Parks department — let me look"), but the submitted value must come from the page you find. If you think you know something but can't find it, say so: "I think the police number is X, but I can't find it on their site — can you check?"
+  News stories are never a source.
+- **`WebSearch` finds URLs; it is never a source of values.**
+  Search snippets are not the page: a snippet can be stale, truncated or from another city.
+  Find the URL, then `gather` it and read the value there.
+- **Never use training data as a source.**
+  Departments get reorganized, officials leave, numbers change.
+  Training knowledge may guide research ("this city probably has a Parks department — let me look"), but the submitted value must come from the page you find.
+  If you think you know something but can't find it, say so: "I think the police number is X, but I can't find it on their site — can you check?"
 - **An empty field is better than an unsourced one.**
 
 ## Flow
@@ -47,7 +58,8 @@ At those three stops, offer the choices with `AskUserQuestion` (2-4 options, the
 
 Check your tool list.
 
-1. **No Jurisdictional tools at all** (`set_location` is missing): the MCP server isn't connected. Tell the user, then stop — the skill can't work without it:
+1. **No Jurisdictional tools at all** (`set_location` is missing): the MCP server isn't connected.
+   Tell the user, then stop — the skill can't work without it:
 
    > The Jurisdictional server isn't connected. Install the plugin:
    >
@@ -59,15 +71,18 @@ Check your tool list.
    > Or add just the server: `claude mcp add --transport http jurisdictional https://jurisdictional.org/mcp`.
    > Then start a new session.
 
-2. **`set_location` but no `propose_change`**: connected, not signed in. Exploring works; carry on, and note "not signed in" in one line under Step 2's table. Offer sign-in only when the user first chooses to contribute.
+2. **`set_location` but no `propose_change`**: connected, not signed in.
+   Exploring works; carry on, and note "not signed in" in one line under Step 2's table.
+   Offer sign-in only when the user first chooses to contribute.
 
 3. **`propose_change` present**: signed in; say nothing about it unless asked.
    If `reconcile_roster` is also present, the user is an admin; the admin paths in [tools.md](references/tools.md) are open.
 
 Don't open with a status report: the user's first answer is Step 2's table.
 
-**Signing in** (when the user first wants to contribute). Researching pages (`gather`) and every write need sign-in.
-Sign-in happens in the browser; the token never enters the conversation.
+**Signing in** (when the user first wants to contribute).
+Researching pages (`gather`) and every write need sign-in.
+Sign-in happens in the browser; nothing secret enters the conversation.
 
 1. Ask them to open a separate terminal window (not a `!` command here, which has no terminal for the sign-in) and run:
 
@@ -82,14 +97,14 @@ Sign-in happens in the browser; the token never enters the conversation.
 
 `/mcp` doesn't offer Authenticate here: the server answers anonymously, so Claude Code never sees the 401 that would prompt it.
 
-Claude Code stores and refreshes the token itself.
-If the user added the server by hand with an `Authorization` header, that header takes precedence over the browser sign-in: they remove it to switch, or update it there.
+Claude Code keeps the sign-in and refreshes it.
 
 ### Step 1: Where are you?
 
 If the user provided arguments, use them: `$ARGUMENTS`
 
-- **`next`** (`/gather next`, `/gather next CA`): skip the address. Claim targets with `claim_work` as in [Choosing a next target](#choosing-a-next-target) (in the given state, or ask which), then go to Step 2 for the one the user picks.
+- **`next`** (`/gather next`, `/gather next CA`): skip the address.
+  Claim targets with `claim_work` as in [Choosing a next target](#choosing-a-next-target) (in the given state, or ask which), then go to Step 2 for the one the user picks.
 - **No arguments:** ask for an address or a city and state.
 
 1. Call `set_location` with their address or city.
@@ -99,6 +114,7 @@ If the user provided arguments, use them: `$ARGUMENTS`
    County subdivisions marked `kind: "non_governing"` are statistical areas, not governments: leave them out.
    Don't stop to present it; Step 2's table is the presentation.
 3. Keep the `jurisdiction_ids`; they scope every later query.
+   Leave the court layers (`federal_judicial_circuit`, `federal_judicial_district`, `state_appellate_district`) out of any `explore(focus: "people")` call: a court's id returns its judges, not the address's representatives.
 
 ### Step 2: Show what exists, layer by layer
 
@@ -114,7 +130,7 @@ get_pending_tasks(jurisdiction_id: 70118, limit: 5)
 ```
 
 Include the district layers (congressional, state legislative, county district, city council district, trustee area): their coverage is the seats they elect.
-Skip the federal layer (national, not local) and `non_governing` subdivisions.
+Skip the federal layer (national, not local), `non_governing` subdivisions, and the court layers (`federal_judicial_circuit`, `federal_judicial_district`, `state_appellate_district`): their judges come from a scripted import of the federal and state court rosters, not from `/gather`.
 Keep any `task_id`; Step 6 closes them.
 
 **Coverage is a ladder, and each rung says what to gather next:**
@@ -155,13 +171,15 @@ An admin can link a whole county board's or city council's district seats at onc
 Look for the district's trustee-area map: its "Trustee Areas" or redistricting page, or its demographer's ArcGIS map.
 An admin records what is there with `record_dataset_check(dataset: "district_boundaries")`: `layer_published` with the layer `url` and its `district_field`, or `webmap_only`, `pdf_only` or `not_found`.
 Once the areas are imported, an admin links the seats with `link_district_seats(parent_geoid: <the district's NCES id>, parent_level: "school_district")`, dry run first.
-For "who represents me", call `explore(focus: "people", jurisdiction_ids: [<the district layers>])`; each seat comes back with its body.
+For "who represents me", call `explore(focus: "people", jurisdiction_ids: [<the district layers, no court layers>])`; each seat comes back with its body.
 
 Then recommend one gap, the lowest rung first, and say what it would change: "California has no services at all — adding the DMV and state tax services would take it from governed to served."
 **When every layer is served · Gold**, the ladder has nothing left to say, so rank what's past it: the largest `quality` gap (the most agencies or bodies missing a phone, email or website), then any district with a seat not linked by `electing_jurisdiction_id`, then a roster with no source or `verified_on`.
 Recommend the top one, and offer [Choosing a next target](#choosing-a-next-target) as another option.
 Ask with `AskUserQuestion`: the recommended gap, one or two others from the table, and "Just exploring".
-If they asked a question, answer it first. If they only want to explore, stay here — drill in with `explore(focus: "agencies" | "bodies" | "people" | "services", jurisdiction_ids: [...])` and `get_body_details`. That is a complete session.
+If they asked a question, answer it first.
+If they only want to explore, stay here — drill in with `explore(focus: "agencies" | "bodies" | "people" | "services", jurisdiction_ids: [...])` and `get_body_details`.
+That is a complete session.
 For "what's near me?", use the geocode from `set_location` with `find_services_near_point` or `find_agencies_near_point(lat, lng, radius_meters)`.
 
 ### Step 3: Research
@@ -176,25 +194,25 @@ gather(url: "https://www.cityofvacaville.gov/departments")
 ```
 
 It renders the page in a real browser and returns the HTML.
-Where the server has a Common Crawl copy, `gather` returns that first, headed with its crawl and capture date: cite it as an archived capture (below). For rosters and people, pass `live: true` for a fresh fetch.
+Where the server has a Common Crawl copy, `gather` returns that first, headed with its crawl and capture date: cite the page's own URL as `source_url` and put the capture date in `notes` ("Common Crawl capture, CC-MAIN-2026-39, 2026-09-15").
+For rosters and people, pass `live: true` for a fresh fetch.
 Don't use `WebFetch` for government sites — they block it (403, 503).
 Use `WebSearch` (`site:cityofvacaville.gov departments`) only to find which URL to `gather`.
 
-**Archived copy first, if you have one.** When `mcc_*` tools are in your tool list (a local Common Crawl archive of municipal .gov sites, set up on some machines only), read from it before fetching live: it is faster, puts no load on the city's site, and reaches sites that block fetchers.
-1. `mcc_coverage(site)`. Not covered: fetch live with `gather` as above.
-2. Find the page, don't guess its URL: `mcc_find(site, "City Council")`, or `mcc_pages(site, path: "/departments/fire")`.
-   For an agency's contacts, use the department's own landing page (lowest `depth`); a sub-page's phone belongs to the sub-unit.
-3. `mcc_read(url, around: "Phone:")` for a contact block, or `format: "images"` for headshots (src, srcset, alt and caption).
-   `mcc_social(site, tier: "other")` lists the site's social accounts beyond its site-wide ones (those are imported in bulk), each with sample pages to own it by.
-4. Cite the page's own URL as `source_url`, and put the capture date in `notes` ("Common Crawl capture, CC-MAIN-2026-39, 2026-09-15").
-   People and rosters change: if the capture is more than a few months old, confirm them with a live `gather`.
+For an agency's contacts, read the department's own landing page; a sub-page's phone belongs to the sub-unit.
 
-**Check what came back before reading it.** Many government sites block automated fetches: an "Access Denied", "Request blocked" or captcha page arrives as ordinary HTML, not as an error. Treat it like an error.
+**Check what came back before reading it.**
+Many government sites block automated fetches: an "Access Denied", "Request blocked" or captcha page arrives as ordinary HTML, not as an error.
+Treat it like an error.
 
-**If `gather` fails, is blocked, or returns too much**, try in this order. This is a normal part of the workflow, not a failure.
+**If `gather` fails, is blocked, or returns too much**, try in this order.
+This is a normal part of the workflow, not a failure.
 
-1. **A browser, if one is connected:** Claude in Chrome (`mcp__claude-in-chrome__*`) or the desktop app's browser (`mcp__Claude_Browser__*`). Load that browser's skill first, open the exact URL in a new tab, and read the page text. It loads as the user's own browser, which most firewalls let through.
-   Cite the page URL as `source_url`, with `notes`: "captured in the user's browser, <date>". For a headshot the server can't download, send the bytes the browser received (`image_base64`, `image_sha256`; see [tools.md](references/tools.md)).
+1. **A browser, if one is connected:** Claude in Chrome (`mcp__claude-in-chrome__*`) or the desktop app's browser (`mcp__Claude_Browser__*`).
+   Load that browser's skill first, open the exact URL in a new tab, and read the page text; only a public government page, never one that needs the user to sign in.
+   It loads as the user's own browser, which most firewalls let through.
+   Cite the page URL as `source_url`, with `notes`: "captured in the user's browser, <date>".
+   For a headshot the server can't download, send the bytes the browser received (`image_base64`, `image_sha256`; see [tools.md](references/tools.md)).
    Attach the page itself as `capture` (`via: "browser"`) on each `propose_change`, `propose_changes`, `create_entity` or `import_jurisdiction` it supports: reviewers see what the user saw (see [tools.md](references/tools.md)).
 2. **Otherwise ask the user for the page**, with the exact URL — never "the departments page":
    - **Quick:** "Could you open https://www.cityofvacaville.gov/departments and paste the text?"
@@ -211,14 +229,23 @@ Check a browser capture or a paste for a block page too, the same way.
 School district sites on Finalsite, and sites behind Cloudflare, often block `gather` but open in the browser: capture them there, and record a coverage gap only when the page can't be read in the browser either.
 
 **Within the rung, work top-down:** agencies before their services, a body before its seats, seats before the people in them, then meetings.
-**Services run alongside agencies** — as you list each agency, ask what a resident can do with it. See [references/services.md](references/services.md).
+**Services run alongside agencies** — as you list each agency, ask what a resident can do with it.
+See [references/services.md](references/services.md).
 Give each one a `service_type` and its `actions` (apply, pay, report, reserve…), both from the fixed lists there.
 
-**Post as you go.** Write each contribution when its source page has been read. Do not collect a jurisdiction and submit it in one batch at the end. The agency is written when its page is read. The body and the people on a roster are written when that roster is read. A service is written when its action link is read. Then keep reading.
+**Post as you go.**
+Write each contribution when its source page has been read.
+Do not collect a jurisdiction and submit it in one batch at the end.
+The agency is written when its page is read.
+The body and the people on a roster are written when that roster is read.
+A service is written when its action link is read.
+Then keep reading.
 
 At each layer look for names, types, URLs, descriptions, contact info and relationships.
 
-- **Agencies:** set `agency_type` from what the agency does (police, parks_recreation, planning...), or leave it out when the page doesn't make it clear. Structural words like "department" are rejected. The list is in [schema.md](schema.md).
+- **Agencies:** set `agency_type` from what the agency does (police, parks_recreation, planning...), or leave it out when the page doesn't make it clear.
+  Structural words like "department" are rejected.
+  The list is in [schema.md](schema.md).
 - **Contacts, every layer:** take the phone and email each page publishes, for the entity that page is about.
   An agency's main line and email come from its own landing page; a sub-page's number belongs to the sub-unit.
   A body's phone and email are its own, usually the clerk's, not the staffing agency's.
@@ -230,7 +257,6 @@ At each layer look for names, types, URLs, descriptions, contact info and relati
   In an `import_jurisdiction` call, put each account in `social_accounts` on the item it belongs to: the call itself for the government's, the agency, or the body (`{ref, url, source_url}`; see [tools.md](references/tools.md)).
   Outside an import, and always for a person or position, write it with `create_entity` (`entity_type: "social_account"`, `url` as the page gives it, `source_url` the page, `jurisdiction_id`, and `agency_id`, `body_id`, `person_id` or `position_id` for the owner).
   Official accounts only: skip vendors, foundations, campaigns and personal accounts, and share, intent or post links.
-  With `mcc_social`, own each account by its sample page, read that page with `mcc_read`, and seat-check a bio page's person first.
   An account in a department subdomain's chrome (`hosts` only police.example.gov) is that agency's, even when its tier is core.
   A new account is suggested and reviewed before it shows.
 - **Parks, libraries, schools and community centers:** at each layer, look for the parks agency, its reservation and registration services, and the places themselves.
@@ -246,7 +272,8 @@ At each layer look for names, types, URLs, descriptions, contact info and relati
   All of them are submitted in Step 6.
 - **Meetings:** the body's meetings page or agenda platform (Granicus, Legistar, eScribe, CivicPlus Agenda Center) gives dates and agenda, minutes and video links.
   When that page is on a feed vendor (Legistar, Granicus, eScribe, CivicClerk, CivicPlus AgendaCenter, PrimeGov, OnBase Agenda Online, Chicago's eLMS; see [tools.md](references/tools.md)), record the body's `meeting_url` and register the page as a feed with `register_meeting_source` (most specific URL, `dry_run` first), so its meetings arrive on their own; don't enter that body's meetings by hand.
-  Hand-enter meetings with `create_entity` only for other platforms and one-off meetings; without `register_meeting_source` in the tool list, propose the `meeting_url` and stop there. See [tools.md](references/tools.md).
+  Hand-enter meetings with `create_entity` only for other platforms and one-off meetings; without `register_meeting_source` in the tool list, propose the `meeting_url` and stop there.
+  See [tools.md](references/tools.md).
 - **Website pages, every layer:** record each page kind the site has: the meetings calendar, agendas, minutes, adopted budget, ACFR or audit (`financial_report`), adopted plans (`plan`: the general or comprehensive plan, strategic plan, capital improvement plan), municipal code, open data portal, `/data.json`, a developer API (`api`: its documentation or base URL), the GIS portal or map viewer (`gis`: an ArcGIS Hub, a GIS data page or an interactive map), the purchasing page for open bids, RFPs and awards (`procurement`, often a vendor portal such as Bonfire, OpenGov Procurement, BidNet or DemandStar), the jobs page (`jobs`, its own HR page or GovernmentJobs/NEOGOV), the public and legal notices page (`notices`, on its own host or its newspaper-of-record notice portal) and the emergency alerts signup (`alerts`, even on a vendor or regional host such as CodeRED, Everbridge, Nixle or a 911 authority; a signup, never a call path, and a news email list doesn't count); for federal agencies also about, `/open`, FOIA, privacy, accessibility, vulnerability disclosure, No FEAR Act and inspector general.
   Open each page and confirm it is that page before recording it, then write one `create_entity` (`entity_type: "page"`) per kind; see [tools.md](references/tools.md).
   The kind list grows, so read an unknown-kind error for the current list rather than guessing.
@@ -260,7 +287,8 @@ If you can't find something, leave it out and note it so someone else can fill t
 
 ### Step 4: Review before submitting
 
-Post what you have just read, then continue. Do not hold finished entities for one submission at the end.
+Post what you have just read, then continue.
+Do not hold finished entities for one submission at the end.
 Show the contribution you are posting now, and wait for approval of that contribution.
 For `import_jurisdiction`, the dry run's result is the table, and the payload is only the entities whose pages are already read.
 For changes to an existing entity, one table per entity:
@@ -279,7 +307,8 @@ Ready to submit for Vacaville Police Department (agency #1234):
 Ask with `AskUserQuestion`: "Submit all 4", "Let me change some", "Skip this one".
 
 The **Lands** column says what each write does, because they behave differently:
-- **New entity** (`create_entity`, `import_jurisdiction`): live immediately for admins and trusted contributors; for others it is suggested (hidden) until an admin reviews it — the response says `review_status: "suggested"`. Be most careful here.
+- **New entity** (`create_entity`, `import_jurisdiction`): live immediately for admins and trusted contributors; for others it is suggested (hidden) until an admin reviews it — the response says `review_status: "suggested"`.
+  Be most careful here.
 - **Change to an existing field** (`propose_change`): queued for human review.
 - **Same value from a new source**: recorded as corroboration, no review.
 
@@ -318,7 +347,8 @@ The same goes for `search_bodies`, `search_services`, `search_positions` (by `bo
 | A website page by what it is for (meetings, budget, FOIA…) | `create_entity(entity_type: "page", kind, url, source_url, jurisdiction_id, agency_id? or body_id?)`, once per kind |
 | An official's photo, or a seal, logo or flag | `submit_image` (private review queue) |
 
-**Create top-down.** Each `create_entity` returns an id you need for the next layer:
+**Create top-down.**
+Each `create_entity` returns an id you need for the next layer:
 
 ```
 create_entity(entity_type: "body", name: "City Council", jurisdiction_id: 70118,
@@ -340,17 +370,22 @@ Jurisdiction (exists, from the juricode)
         └── Position (an agency role, without a body)
 ```
 
-**A taken-over host is refused.** An error reading `<host> is a confirmed takeover (observation N); find the government's current site` means an admin confirmed that domain no longer belongs to the government, even if search results still title it as the government's site.
+**A taken-over host is refused.**
+An error reading `<host> is a confirmed takeover (observation N); find the government's current site` means an admin confirmed that domain no longer belongs to the government, even if search results still title it as the government's site.
 Don't retry it with `www.`, `http://` or another path; the check covers the whole host.
 Look for the government's current site instead (its parent government's page, a state directory, the successor district), and submit that.
 When none turns up, list the attempted URL in the summary as a gap; an admin records it with `record_coverage_gap(reason: "takeover", evidence_url)`.
 
-**`source_url` is the citation; live links are separate.** Pass the page you read as `source_url`, the agency's own page as `website_url`, and the service's action link as `online_url` — never the list page where you found them.
+**`source_url` is the citation; live links are separate.**
+Pass the page you read as `source_url`, the agency's own page as `website_url`, and the service's action link as `online_url` — never the list page where you found them.
 Both links are live with no review.
 
-**Two modes.** The user can approve each contribution as it comes up, or say "fill in everything you can find" — then keep posting as each page is read, and show every `change_id` and URL in the summary at the end.
-Either way, post as you go. Do not wait until the rest of the site has been fetched.
-Run `import_jurisdiction` and `reconcile_roster` as dry runs first, and show the result before writing. The import is the entities already in hand.
+**Two modes.**
+The user can approve each contribution as it comes up, or say "fill in everything you can find" — then keep posting as each page is read, and show every `change_id` and URL in the summary at the end.
+Either way, post as you go.
+Do not wait until the rest of the site has been fetched.
+Run `import_jurisdiction` and `reconcile_roster` as dry runs first, and show the result before writing.
+The import is the entities already in hand.
 
 ### Step 6: Verify and close the loop
 
@@ -376,17 +411,24 @@ Use `get_change_status(change_ids: [...])` to see whether a proposal is pending,
 If you are an admin, review them in the same session with `approve_image`, using the license rule in [tools.md](references/tools.md): the goal is photos showing, not a queue.
 Re-query the body afterwards: each approved holder's `image` is no longer null.
 
-**Release unfinished leases.** A write that fills a claimed target ends its lease on its own; call `release_work(lease_ids)` for every target this session claimed and won't finish, so someone else can take it now rather than in 8 hours.
+**Release unfinished leases.**
+A write that fills a claimed target ends its lease on its own; call `release_work(lease_ids)` for every target this session claimed and won't finish, so someone else can take it now rather than in 8 hours.
 
 **Close the sourcing tasks** from Step 2 with `submit_sourcing_result` — `status: "success"`, `"partial"` or `"failed"` with a `failure_reason`.
 If you already submitted the values, pass `data: {}` so they aren't proposed twice.
 
 **Re-check coverage** with `get_coverage` for the jurisdictions you worked on, and show the change in Step 2's terms: "Vacaville: governed · Bronze → served · Silver", or "still governed · Bronze: 0 services".
 
-- **Zero services with agencies is a red flag, not a finished session.** Say so: "18 agencies but 0 services — I haven't captured what residents can actually do yet. Want me to work the 'How Do I' page and quick links?" Don't move on with a silent zero.
-- **Report what you did NOT find, and why** — no published roster, no term dates, a page that blocked the fetcher. Gaps named are gaps someone else can fill; gaps hidden look like completeness. An admin can record a blocked site with `record_coverage_gap`.
+- **Zero services with agencies is a red flag, not a finished session.**
+  Say so: "18 agencies but 0 services — I haven't captured what residents can actually do yet.
+  Want me to work the 'How Do I' page and quick links?"
+  Don't move on with a silent zero.
+- **Report what you did NOT find, and why** — no published roster, no term dates, a page that blocked the fetcher.
+  Gaps named are gaps someone else can fill; gaps hidden look like completeness.
+  An admin can record a blocked site with `record_coverage_gap`.
 - **Duplicates and departures** you couldn't fix (non-admin): list them for an admin.
-- **A mistake you just created** (an agency on the wrong jurisdiction from a transposed id): say so at once. An admin deletes their own with `delete_entity`; anyone else reports its type and id for an admin rather than leaving it.
+- **A mistake you just created** (an agency on the wrong jurisdiction from a transposed id): say so at once.
+  An admin deletes their own with `delete_entity`; anyone else reports its type and id for an admin rather than leaving it.
 
 **Session summary:**
 
@@ -416,8 +458,10 @@ If they pick one, continue at Step 2 for it — no new preflight or location.
 
 In this order:
 
-1. **Another government at this address** below `served` or below Gold, from Step 2's table. The user lives there, so the gap is theirs.
-2. **Claimed work.** Anywhere else, pick targets with `claim_work` rather than from a list, so no one else is handed the same gap: `claim_work(kind: "no_agencies", state: "CA", n: 3)` gives the largest places and counties with no agencies yet.
+1. **Another government at this address** below `served` or below Gold, from Step 2's table.
+   The user lives there, so the gap is theirs.
+2. **Claimed work.**
+   Anywhere else, pick targets with `claim_work` rather than from a list, so no one else is handed the same gap: `claim_work(kind: "no_agencies", state: "CA", n: 3)` gives the largest places and counties with no agencies yet.
    The other kinds are `jurisdiction_website_missing`, `agency_phone_missing`, `agency_description_missing`, `services_missing` and `statewide_seat_unlinked` (admins also have `website_check_missing`), and the county kinds, website first: `county_website_missing`, `county_body_missing`, `county_seats_unheld`, `county_page_missing:<kind>` and `county_social_missing`; the city page kinds `city_page_missing:<kind>`; and `unsourced_value`, a value nobody sourced, written to the record its `field` names (see [tools.md](references/tools.md)).
    Each target is leased to the user for 8 hours and carries a `lease_id`, a `hint` naming the write that fills it (`propose_change phone`), `done_when` (what counts as done) and `worth` (the field it fills, and the user's credit as contributor once it is accepted); that write ends the lease on its own.
    Once the user picks one, `release_work` the leases on the others straight away.
@@ -430,20 +474,26 @@ Offer two or three with `AskUserQuestion`, each with what it's missing ("<name>,
 
 ## Guidelines
 
-- **Provenance over completeness.** A record with a source URL can be trusted, challenged and updated; one without is a guess. Submit fewer fields rather than unsourced ones.
-- **Start with their question, not your agenda.** If they want their school board, answer that first.
-- **Show, then ask.** Present what exists before asking what's missing.
-- **Gaps are opportunities, not failures.** "No one has added this yet — you could be the first."
-- **Don't overwhelm.** Someone interested in water rates doesn't need every agency in the county.
-- **Respect the scope.** Exploring without contributing is a complete experience.
-- **Be specific about impact.** "Adding this meeting schedule means anyone in Vacaville can find when their council meets" beats "this data is useful."
-- **Coverage is the scoreboard.** Name the rung and tier before and after, and what would move it up next.
-- **Services are the payoff layer.** Agencies and officials are scaffolding; a jurisdiction with 18 agencies and 0 services is an org chart, not coverage.
-- **New entities go live for admins and trusted contributors; for others they're suggested and reviewed. Edits get reviewed.** Take the most care with `create_entity` and `import_jurisdiction`, and report a suggested record as suggested, not live.
-- **Source hierarchy.** The government's own page (its `.gov` or official municipal site, via `gather`, an archived capture, the user's browser or a paste) first; then a county or state municipal league directory; then the user's local knowledge, attributed as "user-provided". News, search snippets and training data are never sources.
-- **Respect the user's knowledge.** If they say "that department was reorganized last year", believe them, and ask where it's published.
-- **Post as you go.** A contribution is written when its page has been read. Do not batch the jurisdiction for one submission at the end.
-- **Be incremental.** Five verified agencies are worth more than thirty unverified ones.
-- **One site is a complete round.** Work one government's own site at a time, a few claimed targets per session; smaller batches are the expected pace, never a quota of agencies to reach.
+- **Provenance over completeness** (see [Provenance is the point](#provenance-is-the-point)): submit fewer fields rather than unsourced ones.
+- **Start with their question, not your agenda:** if they want their school board, answer that first.
+- **Show, then ask:** present what exists before asking what's missing.
+- **Gaps are opportunities, not failures:** "No one has added this yet — you could be the first."
+- **Don't overwhelm:** someone interested in water rates doesn't need every agency in the county.
+- **Respect the scope:** exploring without contributing is a complete experience.
+- **Be specific about impact.**
+  "Adding this meeting schedule means anyone in Vacaville can find when their council meets" beats "this data is useful."
+- **Coverage is the scoreboard:** name the rung and tier before and after, and what would move it up next.
+- **Services are the payoff layer.**
+  Agencies and officials are scaffolding; a jurisdiction with 18 agencies and 0 services is an org chart, not coverage.
+- **New entities go live only for admins and trusted contributors.**
+  Everyone else's are suggested and reviewed, and every edit is reviewed.
+  Take the most care with `create_entity` and `import_jurisdiction`, and report a suggested record as suggested, not live.
+- **Respect the user's knowledge.**
+  If they say "that department was reorganized last year", believe them, and ask where it's published.
+- **Post as you go, one site at a time.**
+  Write each contribution once its page has been read, not in one batch at the end.
+  One government's own site is a complete round, and five verified agencies are worth more than thirty unverified ones.
   `import_jurisdiction` is one government whose pages are already read, never a way to ship many towns at once.
-- **Local files are optional.** If the user wants a local record, write JSON per [schema.md](schema.md). The submission is the API call, not the file.
+- **Local files are optional.**
+  If the user wants a local record, write JSON per [schema.md](schema.md).
+  The submission is the API call, not the file.

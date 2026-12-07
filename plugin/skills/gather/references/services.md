@@ -50,8 +50,10 @@ A service has two fields from fixed lists; a value outside either is refused on 
   `report` tells the government about a problem (a pothole); `request` asks it for a thing (records, a bulk pickup); `schedule` books an appointment or inspection.
   A business license is `service_type: business, actions: [apply, renew]`.
   `create_entity` and `import_jurisdiction` take `actions` as an array; `propose_change` takes a comma list (`"reserve,pay"`).
-- `agency_id`: the agency that runs it. Required.
-- `cost`: a plain number in dollars (`"50"`, `"12.50"`). Put tiered or conditional fees in `description`.
+- `agency_id`: the agency that runs it.
+  Required.
+- `cost`: a plain number in dollars (`"50"`, `"12.50"`).
+  Put tiered or conditional fees in `description`.
 - `eligibility`: who may use it, as published.
 - `tags`: a core resident service carries its name as a tag, so `get_coverage` counts it on file: property_tax_payment, recorded_documents, marriage_license, vital_records, voter_registration, court_fines, building_permits, animal_services, public_health, inmate_lookup, road_conditions, park_reservations, parking_tickets.
   An online inmate roster is `tags: ["inmate_lookup"]`.

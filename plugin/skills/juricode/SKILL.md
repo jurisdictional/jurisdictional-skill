@@ -38,6 +38,7 @@ With neither, ask for a street address; a city alone gives the city's government
 
 Call `set_location(address: "<the address>")`.
 It returns `jurisdiction_ids` and the `juricode`: every layer at the point, each with `id`, `name` and `level`.
+When the geocoder matched a different address than the one given, the result has a `note` and `geocode.matched_address`: answer for the matched address, and say which one in the table's title.
 
 **If it doesn't geocode** (an error such as `Could not geocode address`), say so plainly and suggest a fix, then stop:
 
@@ -49,10 +50,13 @@ Never guess the governments from the city name, and never fill in names from mem
 
 ## Step 2: Look up the representatives
 
-Sort the juricode layers into two groups.
+Sort the juricode layers into three groups.
 Leave out any layer with `kind: "non_governing"` (a census county division, a statistical area that governs nothing).
 
-- **District layers** elect a seat: `congressional_district`, `state_legislative_upper`, `state_legislative_lower`, `board_of_equalization_district`, `county_district`, `city_council_district`, `school_board_district`, and any other level ending in `_district` that isn't `special_district`.
+- **Court layers** are the courts whose area covers the address: `federal_judicial_circuit`, `federal_judicial_district` and `state_appellate_district`.
+  A court is not a representative, and one court seats dozens of judges, so court layers never go into the people lookup below.
+  (California's appellate justices do face retention votes in their district; say so if the user asks what's on their ballot.)
+- **District layers** elect a seat: `congressional_district`, `state_legislative_upper`, `state_legislative_lower`, `board_of_equalization_district`, `county_district`, `city_council_district`, `school_board_district`, and any other level ending in `_district` that isn't `special_district` or a court layer.
 - **Government layers** elect seats at large: `state`, `county`, `place`, `school_district_unified` (or another school district level) and `special_district`.
 
 Then, **in parallel in one message**:
@@ -68,7 +72,9 @@ get_jurisdiction_details(id: <each special district id>)
 
 `explore(focus: "people")` over the district layers returns whoever holds the seats those districts elect.
 Each current position carries `position`, `body` and `electing_jurisdiction_id`; match it to the layer by that id.
-Pass only district ids: a state's or the federal id returns everyone on file in that government (all of Congress), not the address's representatives.
+Pass only district ids: a state's or the federal id returns everyone on file in that government (all of Congress), and a court's id returns its judges, not the address's representatives.
+Before showing the table, drop any person whose `electing_jurisdiction_id` is a court layer (California's appellate justices carry their district's id).
+If the result says `truncated: true`, something other than a district layer was passed: call again with the district layers only, and never answer from a truncated list.
 
 `get_jurisdiction_details` returns `elected_seats`: the seats that government's voters elect at large, each with its `label`, `body` and `current_holder` (or null).
 That is where the mayor, the governor and the state's U.S. senators come from.
@@ -105,7 +111,9 @@ For the state, show the governor and U.S. senators by default, and its other sta
 - A seat with no current holder reads "vacant on file".
 - A district or government with no seat on file reads "no representative on file"; don't drop the row.
 - List special districts by name even when they have no seats on file, so the user sees every government at the address.
-- Under the table, one line links the address's live page: the `activity_url` from `set_location`.
+- When the juricode has court layers, one line under the table names them, by name only, in the stack's order ("Courts: <name>; <name>"); with none, leave the line out.
+  If the user asks who sits on a court, call `explore(focus: "people", jurisdiction_ids: [<that one court's id>], limit: 50)` and say how many judges are on file; when it says `truncated: true`, give its `total` rather than a partial list.
+- Under that, one line links the address's live page: the `activity_url` from `set_location`.
 
 If the user asked about one office ("who's my supervisor?"), answer that first in one sentence, then offer the full table.
 

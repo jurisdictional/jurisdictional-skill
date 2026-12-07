@@ -1,3 +1,5 @@
 .claude/*
 !.claude/CLAUDE.md
 .DS_Store
+CLAUDE.local.md
+FOR_GROK_BOT.md

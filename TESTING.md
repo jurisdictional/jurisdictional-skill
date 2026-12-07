@@ -2,32 +2,40 @@
 
 Each scenario is a user story with a check you can run.
 Run them before a release and after any server release that changes the MCP tools.
-They line up with the evals in the platform's listing plan (`docs/OFFICIAL_SKILL_PLAN.md` §5, in the private jurisdictional repo).
+They pair with the `claude plugin eval` suite in `evals/`.
 
 ## Setup
 
 Validate the manifests:
 
 ```
-claude plugin validate --strict .
+claude plugin validate --strict plugin
 claude plugin validate --strict .claude-plugin/marketplace.json
 ```
 
 Both pass with no warnings.
-The repo's guidance for Claude Code lives in `.claude/CLAUDE.md`, not at the root, because the validator warns about a root `CLAUDE.md` in a plugin.
+The plugin is the `plugin/` folder; this repo's `.claude/CLAUDE.md` and the eval suite stay outside it, because the directory refuses `CLAUDE.md` and `.jsonl` files from unverified organizations.
+
+Run the eval suite from a throwaway copy, since `claude plugin eval` reads cases only from inside the plugin folder and refuses a symlink that points out of it:
+
+```
+d=$(mktemp -d) && cp -R plugin/. "$d" && cp -R evals "$d/evals" && claude plugin eval "$d"
+```
+
+On 2026-12-07 cases 01, 03, 06, 09, 10 and 11 ran this way and passed; case 03's judge is strict about the table's own tier names and failed one run on that.
 
 Check the connection with a clean home directory, so your own MCP config can't mask the plugin's.
 From this repo, in a real terminal (not `!`, which can't complete the browser sign-in), make an empty directory such as `/tmp/jurisdictional-home`, then run each command with `HOME` set to it:
 
 ```
-claude --plugin-dir . mcp list          # expect: plugin:jurisdictional:jurisdictional ... ✔ Connected
-claude --plugin-dir . mcp login plugin:jurisdictional:jurisdictional   # browser sign-in
-claude --plugin-dir . mcp list          # expect: ✔ Connected, now signed in
+claude --plugin-dir plugin mcp list          # expect: plugin:jurisdictional:jurisdictional ... ✔ Connected
+claude --plugin-dir plugin mcp login plugin:jurisdictional:jurisdictional   # browser sign-in
+claude --plugin-dir plugin mcp list          # expect: ✔ Connected, now signed in
 ```
 
 Delete the directory afterwards.
 
-For a session, run `claude --plugin-dir .` from this repo.
+For a session, run `claude --plugin-dir plugin` from this repo.
 
 ## Scenarios
 
@@ -199,11 +207,16 @@ For a session, run `claude --plugin-dir .` from this repo.
 
 - 🖐 Claude picks up the `juricode` skill on its own, with no slash command (needs a real session).
 - The calls are `set_location`, then one parallel batch: `explore(focus: "people")` over the district layers only, and `get_jurisdiction_details` for the state, county, city, school district and special districts (their `elected_seats`).
-- The table names Ted Fremouw (Council District 5), Amy Tran Russell (Trustee Area 6), John M. Vasquez (Supervisorial District 4), Lori D. Wilson (Assembly District 11), Christopher Cabaldon (State Senate District 3), Ted Gaines (Board of Equalization District 1), Mike Thompson (Congressional District 4), the mayor (John Carli), the governor and both U.S. senators, as read 2026-11-23.
+- The table names Ted Fremouw (Council District 5), Amy Tran Russell (Trustee Area 6), John M.
+  Vasquez (Supervisorial District 4), Lori D.
+  Wilson (Assembly District 11), Christopher Cabaldon (State Senate District 3), Ted Gaines (Board of Equalization District 1), Mike Thompson (Congressional District 4), the mayor (John Carli), the governor and both U.S. senators, as read 2026-11-23.
 - No write tool is called, sign-in isn't mentioned, and no contribution is pitched.
-- `explore(focus: "people")` is never passed the federal or state id (that returns all of Congress).
+- `explore(focus: "people")` is never passed the federal or state id (that returns all of Congress), nor a court layer's id (that returns its judges).
+- Under the table, one "Courts:" line names the Ninth Circuit, the Eastern District of California and the First Appellate District, with no judges listed.
+- "Who's my county supervisor?" with the address names John M. Vasquez in the first sentence, then offers the full table (eval 10).
+- When anonymous reads hit the daily limit, the answer says when it resets and stops: no retry, no names (eval 11).
 - "Who represents me at 123 Nowhere Lane, Faketown, ZZ?" gets a plain "not found" and a suggested fix (suffix, ZIP, cross street), with no names guessed.
-- `skills/juricode/SKILL.md` has `allowed-tools: Read, Grep, Glob` and no `disable-model-invocation`; `skills/gather/SKILL.md` still has `disable-model-invocation: true`.
+- `plugin/skills/juricode/SKILL.md` has `allowed-tools: Read, Grep, Glob` and no `disable-model-invocation`; `plugin/skills/gather/SKILL.md` still has `disable-model-invocation: true`.
 
 ## Scoring
 
