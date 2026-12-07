@@ -114,7 +114,7 @@ get_pending_tasks(jurisdiction_id: 70118, limit: 5)
 ```
 
 Include the district layers (congressional, state legislative, county district, city council district, trustee area): their coverage is the seats they elect.
-Skip the federal layer (national, not local) and `non_governing` subdivisions.
+Skip the federal layer (national, not local), `non_governing` subdivisions, and the court layers (`federal_judicial_circuit`, `federal_judicial_district`, `state_appellate_district`): their judges come from a scripted import of the federal and state court rosters, not from `/gather`.
 Keep any `task_id`; Step 6 closes them.
 
 **Coverage is a ladder, and each rung says what to gather next:**
