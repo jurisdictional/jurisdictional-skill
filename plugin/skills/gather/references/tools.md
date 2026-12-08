@@ -95,8 +95,8 @@ When it fails, fall back as in SKILL.md Step 3 (a connected browser, then the us
 - **`Error: gather timed out`** or **`Error: gather empty render`** (a JavaScript-only site): the error says to ask the user to paste.
 - **`Error: Domain not allowed`**: off the allowlist.
 - **`gather refused: …`**: the site's robots.txt disallows the page, or the site answered HTTP 401, 403 or 429.
-  Every refusal starts with `gather refused:` and ends by saying to read the page in the person's own browser and send it as `capture` on the write that cites it.
-  The server won't ask for that page again, so don't retry it.
+  The server won't ask for that page again; don't retry it, and don't read it another way.
+  For robots.txt, 401 and 403 the message offers only the person's own paste, sent as `capture` (`via: "paste"`); for 429 it says to come back later.
 - **`gather_ex rate limit: …`**: our own fetcher's quota is full, not a refusal by the site: wait and retry as the message says.
 - **An "Access Denied" page returned as content**: the site's firewall blocks the fetcher.
   It is not an error, so read what came back before using it.
@@ -113,7 +113,7 @@ propose_change(entity_type: "agency", entity_id: 1234, field_name: "phone",
 ```
 
 - `source_url` is required: the http(s) page where the value was read.
-  A proposal without one is refused.
+  A proposal without one is refused; never invent one. A value the user knows but no page publishes isn't proposable: list it in the summary as the user's, unverified.
 - Creates a **pending** change for human review, and returns its `change_id` and a URL.
 - `entity_type`: jurisdiction, agency, body, service, position, person, page (a page takes `field_name` `url` or `kind`), social_account, place.
   Meetings are not proposable.
@@ -135,12 +135,13 @@ propose_changes(source_url: "https://www.kenosha.org/government/common-council",
 - Each item is recorded exactly as `propose_change` records it: pending, or corroborated when it is already the value.
 - The response lists every item by `index` with its `change_id` and `status`, or its `error`; a failed item never blocks the others, so fix and resend only the failures.
 
-### `capture` — a public government page read in the user's browser
+### `capture` — a public government page the user shared
 
-When the server cannot fetch `source_url` and the page was read in the user's browser (or pasted), pass it as `capture` on `propose_change`, `propose_changes`, `create_entity` or `import_jurisdiction`:
+When the server cannot read `source_url` and the user pasted the page (or, for a page that failed to render, it was read in their browser), pass it as `capture` on `propose_change`, `propose_changes`, `create_entity` or `import_jurisdiction`:
 `{html_base64 | text, sha256, captured_at, via: "browser" | "paste"}`, exactly one of `html_base64` or `text`, `sha256` of the decoded bytes in lowercase hex.
 It is kept privately as evidence and shown to reviewers beside each claim; the same page sent again is stored once.
 A bad shape or a mismatched `sha256` fails the call, and nothing is written.
+Compute `sha256` with a tool over the exact bytes sent (`shasum -a 256`, or the browser tool's script); never estimate or write one by hand. If you can't compute it, leave `capture` out.
 Only ever capture a public government page that anyone can open without signing in.
 Never capture a page from a signed-in session, and never include cookies, form values or anything about the user's own accounts.
 
@@ -276,7 +277,7 @@ submit_image(person_id: 400, source_url: "<image file URL>",
 submit_image(jurisdiction_id: 70118, kind: "seal" | "logo" | "flag", source_url, source_page_url, discovered_at)
 ```
 
-`get_image(image_id)` shows its review status: `fetched` with `original_stored: true` means it is ready for review; `failed` with HTTP 403 means the host blocks our server, so resubmit with the bytes your browser received (`image_base64` + `image_sha256`).
+`get_image(image_id)` shows its review status: `fetched` with `original_stored: true` means it is ready for review; `failed` with HTTP 401, 403 or 429 means the host refused our server: leave that image, and list it in the summary. Don't fetch it another way.
 
 **Admin: approve in the same session** with `approve_image(image_id, license, license_evidence, attribution?)`.
 Look at the image first (one face, the right person).

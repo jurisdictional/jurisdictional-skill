@@ -26,6 +26,7 @@ The user has local knowledge you don't — defer to them on what's accurate.
 - [references/tools.md](references/tools.md) — every MCP tool used here: who can call it, its fields, and what it does to live data.
   Read it before your first write.
 - [references/services.md](references/services.md) — where services hide on city websites, what counts, and `online_url` vs `source_url`.
+- [references/sign-in.md](references/sign-in.md) — signing in to contribute, host by host.
 - [schema.md](schema.md) — the local-file format and the allowed `agency_type` values.
   [examples/austin-tx/](examples/austin-tx/) is a sample.
 
@@ -52,7 +53,20 @@ Data with a source is evidence.
 Work through these steps conversationally, and stop only where the user decides:
 after Step 2 (what to work on), at each Step 4 review, and at the next target.
 Between those, keep going — don't ask permission to read.
-At those three stops, offer the choices with `AskUserQuestion` (2-4 options, the recommended one first), so the user can answer with one keystroke; they can always type something else.
+At those three stops, offer 2-4 choices, the recommended one first, with the host's question tool if it has one (`AskUserQuestion` in Claude Code); otherwise as a short numbered list. The user can always answer in their own words.
+
+### Permission to write
+
+One rule covers every write in this skill: `create_entity`, `import_jurisdiction`, `propose_change(s)`, `reconcile_roster`, `end_tenure`, `submit_image`, `register_meeting_source`, `claim_work` and `release_work`.
+
+- **Research is not permission.** Choosing a target, or reading its pages, authorizes reading only.
+- **One contribution:** the user approves it at its Step 4 review, then you post it.
+- **Continuing permission:** the user may say to keep posting ("fill in everything you can find for Vacaville"). It covers that jurisdiction and the kinds of contribution they named, nothing wider. Within it, post each one as its page is read, and list every write in the summary.
+- **Always asked on their own:** anything that deletes, ends a tenure, replaces a roster, or registers a meeting feed (which starts recurring fetches). Image license decisions are separate too (see Step 5).
+- **Stop wins.** "Stop", "wait", or a change of scope ends any earlier permission at once.
+- Don't ask again for what the user has already clearly approved.
+
+Every "post" in this skill means: post within this permission.
 
 ### Preflight: connection and sign-in
 
@@ -80,24 +94,7 @@ Check your tool list.
 
 Don't open with a status report: the user's first answer is Step 2's table.
 
-**Signing in** (when the user first wants to contribute).
-Researching pages (`gather`) and every write need sign-in.
-Sign-in happens in the browser; nothing secret enters the conversation.
-
-1. Ask them to open a separate terminal window (not a `!` command here, which has no terminal for the sign-in) and run:
-
-   ```
-   claude mcp login plugin:jurisdictional:jurisdictional
-   ```
-
-   If they added the server by hand rather than through the plugin, the name is `jurisdictional`.
-2. They approve on jurisdictional.org in the browser (sign in with GitHub if asked).
-3. They start a new Claude Code session; reconnecting from `/mcp` in this one keeps the anonymous tool list.
-   In the new session, `propose_change` appears in the tool list.
-
-`/mcp` doesn't offer Authenticate here: the server answers anonymously, so Claude Code never sees the 401 that would prompt it.
-
-Claude Code keeps the sign-in and refreshes it.
+**Signing in** (when the user first wants to contribute): `gather` and every write need it, in the browser, with nothing secret in the conversation. Each host does it its own way: walk the user through their host's steps in [references/sign-in.md](references/sign-in.md).
 
 ### Step 1: Where are you?
 
@@ -176,7 +173,7 @@ For "who represents me", call `explore(focus: "people", jurisdiction_ids: [<the 
 Then recommend one gap, the lowest rung first, and say what it would change: "California has no services at all — adding the DMV and state tax services would take it from governed to served."
 **When every layer is served · Gold**, the ladder has nothing left to say, so rank what's past it: the largest `quality` gap (the most agencies or bodies missing a phone, email or website), then any district with a seat not linked by `electing_jurisdiction_id`, then a roster with no source or `verified_on`.
 Recommend the top one, and offer [Choosing a next target](#choosing-a-next-target) as another option.
-Ask with `AskUserQuestion`: the recommended gap, one or two others from the table, and "Just exploring".
+Ask (see Flow for how to offer choices): the recommended gap, one or two others from the table, and "Just exploring".
 If they asked a question, answer it first.
 If they only want to explore, stay here — drill in with `explore(focus: "agencies" | "bodies" | "people" | "services", jurisdiction_ids: [...])` and `get_body_details`.
 That is a complete session.
@@ -205,14 +202,15 @@ For an agency's contacts, read the department's own landing page; a sub-page's p
 Many government sites block automated fetches: an "Access Denied", "Request blocked" or captcha page arrives as ordinary HTML, not as an error.
 Treat it like an error.
 
-**If `gather` fails, is blocked, or returns too much**, try in this order.
+**A refusal is an answer.** Robots.txt exclusions, HTTP 401 and 403, and block or challenge pages ("Access Denied", a captcha) mean the site has said no to automated reading: don't fetch that page another way (no other browser, client or address). The user may open it themselves and paste it (2 below), if they choose to.
+HTTP 429 means the site asked for fewer requests: leave it for now and come back later.
+
+**If `gather` fails for another reason** (a timeout, a page that renders empty, or too much content), try in this order.
 This is a normal part of the workflow, not a failure.
 
-1. **A browser, if one is connected:** Claude in Chrome (`mcp__claude-in-chrome__*`) or the desktop app's browser (`mcp__Claude_Browser__*`).
+1. **A browser, if the host has one connected** (in Claude: Claude in Chrome or the desktop app's browser), for a page that didn't render, never for one that was refused.
    Load that browser's skill first, open the exact URL in a new tab, and read the page text; only a public government page, never one that needs the user to sign in.
-   It loads as the user's own browser, which most firewalls let through.
-   Cite the page URL as `source_url`, with `notes`: "captured in the user's browser, <date>".
-   For a headshot the server can't download, send the bytes the browser received (`image_base64`, `image_sha256`; see [tools.md](references/tools.md)).
+   Cite the page URL as `source_url`, with `notes`: "read in the user's browser, <date>".
    Attach the page itself as `capture` (`via: "browser"`) on each `propose_change`, `propose_changes`, `create_entity` or `import_jurisdiction` it supports: reviewers see what the user saw (see [tools.md](references/tools.md)).
 2. **Otherwise ask the user for the page**, with the exact URL — never "the departments page":
    - **Quick:** "Could you open https://www.cityofvacaville.gov/departments and paste the text?"
@@ -222,19 +220,19 @@ This is a normal part of the workflow, not a failure.
    Attach the paste as `capture` (`via: "paste"`, the pasted `text`) on the same writes.
 
 **A `gather refused:` error** means the site's robots.txt disallows the page, or the site answered HTTP 401, 403 or 429.
-The server won't ask for that page again, so don't retry it: read it in the user's browser (1 above) or ask for a paste (2), and send it as `capture` on the write that cites it.
+The server won't ask for that page again, so don't retry it, and don't read it another way. Offer the user the paste (2), and say the page was refused if they'd rather not.
 A `gather_ex rate limit:` error is different: it is our own fetcher's quota, so wait and retry as it says.
 
 Check a browser capture or a paste for a block page too, the same way.
-School district sites on Finalsite, and sites behind Cloudflare, often block `gather` but open in the browser: capture them there, and record a coverage gap only when the page can't be read in the browser either.
+When a site refuses automated reading and the user doesn't paste the page, list it in the summary as a gap ("refused: <URL>, HTTP 403"); it is unconfirmed, not absent.
 
 **Within the rung, work top-down:** agencies before their services, a body before its seats, seats before the people in them, then meetings.
 **Services run alongside agencies** — as you list each agency, ask what a resident can do with it.
 See [references/services.md](references/services.md).
 Give each one a `service_type` and its `actions` (apply, pay, report, reserve…), both from the fixed lists there.
 
-**Post as you go.**
-Write each contribution when its source page has been read.
+**Post as you go,** within the user's permission (see Permission to write).
+Write each approved contribution when its source page has been read.
 Do not collect a jurisdiction and submit it in one batch at the end.
 The agency is written when its page is read.
 The body and the people on a roster are written when that roster is read.
@@ -304,7 +302,7 @@ Ready to submit for Vacaville Police Department (agency #1234):
   email        police@…   police@… (same)               cityofvacaville.gov/contact   corroborates
 ```
 
-Ask with `AskUserQuestion`: "Submit all 4", "Let me change some", "Skip this one".
+Ask: "Submit all 4", "Let me change some", "Skip this one".
 
 The **Lands** column says what each write does, because they behave differently:
 - **New entity** (`create_entity`, `import_jurisdiction`): live immediately for admins and trusted contributors; for others it is suggested (hidden) until an admin reviews it — the response says `review_status: "suggested"`.
@@ -313,7 +311,7 @@ The **Lands** column says what each write does, because they behave differently:
 - **Same value from a new source**: recorded as corroboration, no review.
 
 **Every row has a source URL.**
-A value from the user's own knowledge is marked "user-provided" — confirm they're comfortable with that attribution.
+A value from the user's own knowledge needs a page that publishes it: ask where it's published and read that page. A proposal needs a real `source_url`, so never invent one; without a page, list the value in the summary as the user's, unverified.
 A value from your training knowledge has no place in the table: remove it and list it as unverified.
 
 ### Step 5: Submit
@@ -380,8 +378,8 @@ When none turns up, list the attempted URL in the summary as a gap; an admin rec
 Pass the page you read as `source_url`, the agency's own page as `website_url`, and the service's action link as `online_url` — never the list page where you found them.
 Both links are live with no review.
 
-**Two modes.**
-The user can approve each contribution as it comes up, or say "fill in everything you can find" — then keep posting as each page is read, and show every `change_id` and URL in the summary at the end.
+**Two modes,** both under Permission to write.
+The user can approve each contribution as it comes up, or give continuing permission for a jurisdiction ("fill in everything you can find") — then keep posting as each page is read, and show every `change_id` and URL in the summary at the end.
 Either way, post as you go.
 Do not wait until the rest of the site has been fetched.
 Run `import_jurisdiction` and `reconcile_roster` as dry runs first, and show the result before writing.
@@ -408,7 +406,7 @@ Use `get_change_status(change_ids: [...])` to see whether a proposal is pending,
 ```
 
 **Submit images** you noted in Step 3 with `submit_image` (`person_id` for an official, or `jurisdiction_id` and `kind` for a seal, logo or flag), one per matched holder; they appear publicly only after review.
-If you are an admin, review them in the same session with `approve_image`, using the license rule in [tools.md](references/tools.md): the goal is photos showing, not a queue.
+Approving an image is a license decision, separate from the contribution: an admin approves only where the license rule in [tools.md](references/tools.md) applies, and leaves any uncertain image pending.
 Re-query the body afterwards: each approved holder's `image` is no longer null.
 
 **Release unfinished leases.**
@@ -470,7 +468,7 @@ In this order:
 3. **Where the state stands**, for orientation only: `get_next_uncovered(state: "CA", level: "place", coverage: "governed", limit: 5)` shows the biggest places with no services yet, and `coverage: "agencies"` those with no council.
    It leases nothing and hands every caller the same rows, so prefer a claimed target when both fit.
 
-Offer two or three with `AskUserQuestion`, each with what it's missing ("<name>, <state> — no agencies yet"; "San Diego — governed, 1.4M people, 0 services"), plus "Send this feedback" and "Stop here".
+Offer two or three, each with what it's missing ("<name>, <state> — no agencies yet"; "San Diego — governed, 1.4M people, 0 services"), plus "Send this feedback" and "Stop here".
 
 ## Guidelines
 

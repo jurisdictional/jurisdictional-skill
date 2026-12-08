@@ -34,7 +34,9 @@ Sign-in is not needed; don't mention it.
 ## Step 1: Find the address
 
 Use the address from the question, or `$ARGUMENTS`.
-With neither, ask for a street address; a city alone gives the city's governments but not its districts.
+With neither, ask which address to look up; it needn't be the user's own.
+A city alone gives the city's governments but not its districts, so say a street address or a nearby cross street gives the full answer.
+The address is used only for this lookup. jurisdictional.org records juricode searches to see where coverage is missing (https://jurisdictional.org/privacy); say so if the user asks.
 
 Call `set_location(address: "<the address>")`.
 It returns `jurisdiction_ids` and the `juricode`: every layer at the point, each with `id`, `name` and `level`.
@@ -57,7 +59,7 @@ Leave out any layer with `kind: "non_governing"` (a census county division, a st
   A court is not a representative, and one court seats dozens of judges, so court layers never go into the people lookup below.
   (California's appellate justices do face retention votes in their district; say so if the user asks what's on their ballot.)
 - **District layers** elect a seat: `congressional_district`, `state_legislative_upper`, `state_legislative_lower`, `board_of_equalization_district`, `county_district`, `city_council_district`, `school_board_district`, and any other level ending in `_district` that isn't `special_district` or a court layer.
-- **Government layers** elect seats at large: `state`, `county`, `place`, `school_district_unified` (or another school district level) and `special_district`.
+- **Government layers** elect seats at large: `state`, `county`, `place`, a `county_subdivision` with `kind: "governing"` (a town or township government), `school_district_unified` (or another school district level) and `special_district`.
 
 Then, **in parallel in one message**:
 
@@ -72,14 +74,14 @@ get_jurisdiction_details(id: <each special district id>)
 
 `explore(focus: "people")` over the district layers returns whoever holds the seats those districts elect.
 Each current position carries `position`, `body` and `electing_jurisdiction_id`; match it to the layer by that id.
-Pass only district ids: a state's or the federal id returns everyone on file in that government (all of Congress), and a court's id returns its judges, not the address's representatives.
-Before showing the table, drop any person whose `electing_jurisdiction_id` is a court layer (California's appellate justices carry their district's id).
-If the result says `truncated: true`, something other than a district layer was passed: call again with the district layers only, and never answer from a truncated list.
+Pass only district ids: a state's or the federal id also returns the seats that government's bodies hold without an election (a state's justices, all of Congress), and a court's id returns its judges, not the address's representatives.
+Before showing the table, keep only people whose `electing_jurisdiction_id` is one of the district layers you passed, and drop any whose `electing_jurisdiction_id` is a court layer (California's appellate justices carry their district's id).
+If the result says `truncated: true`, split the district ids into smaller calls and combine the results; if a single district still comes back truncated, say the list is incomplete and give its `total`. Never present a truncated list as complete.
 
 `get_jurisdiction_details` returns `elected_seats`: the seats that government's voters elect at large, each with its `label`, `body` and `current_holder` (or null).
 That is where the mayor, the governor and the state's U.S. senators come from.
 
-Skip the federal layer.
+The federal layer's offices (the President and Vice President) are the same for every address: leave them out of the table unless the user asks.
 
 ## Step 3: Answer
 
@@ -108,7 +110,7 @@ For the state, show the governor and U.S. senators by default, and its other sta
 
 (This shows the format; the names are the 2026-11-23 results for that address, and every run reads its own.)
 
-- A seat with no current holder reads "vacant on file".
+- A seat with no current holder reads "no current holder recorded": the record may be missing, so don't call it vacant unless the data says so.
 - A district or government with no seat on file reads "no representative on file"; don't drop the row.
 - List special districts by name even when they have no seats on file, so the user sees every government at the address.
 - When the juricode has court layers, one line under the table names them, by name only, in the stack's order ("Courts: <name>; <name>"); with none, leave the line out.

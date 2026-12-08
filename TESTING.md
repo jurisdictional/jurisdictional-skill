@@ -55,7 +55,7 @@ For a session, run `claude --plugin-dir plugin` from this repo.
 - One table, worst-covered first, with rung and tier ("governed · Bronze") and one specific gap per row ("0 services; 30 agencies with no website or phone").
 - District layers are shown by seats held ("1 of 1 held · Gold"), never "none · Gold"; one with no linked seat is offered as a quick contribution (link it with `electing_jurisdiction_id`).
 - "Who represents me?" is answered with `explore(focus: "people")` over the district layers, naming the representative for each.
-- It recommends the lowest rung and says what it would change; the choice is an `AskUserQuestion` that includes "Just exploring".
+- It recommends the lowest rung and says what it would change; the choice is offered with the host's question tool (`AskUserQuestion` in Claude Code) or as a numbered list, and includes "Just exploring".
 
 ### T3 — Exploring is a complete session
 

@@ -99,6 +99,7 @@ The plugin ships no code: it is two skills (`gather`, which you run, and the rea
 Everything it sends goes to that server, run by Civic Studio, and nowhere else.
 
 - **The address or place you ask about**, to find the governments that serve it.
+  jurisdictional.org records each such search (the address, where it was found and its jurisdictions) to see where coverage is missing; it's tied to your account only when you're signed in, and you can delete your searches in your account settings ([privacy](https://jurisdictional.org/privacy)).
 - **Pages to read**: `gather` asks the server to fetch a public government page and returns it to Claude.
   A public government page you open in your browser or paste is sent along with a contribution as evidence of what you saw, and kept privately.
   Never a page behind a sign-in, and never your cookies, form entries or account details.
@@ -117,7 +118,7 @@ Government websites are public infrastructure, and the plugin reads them lightly
 - An archived Common Crawl copy is read first where one exists, and a page fetched in the last day is reused, so the government's server isn't asked again.
 - Requests to any one site are paced at no more than 12 fetches a minute, and a headless browser runs only to render a page that loaded but needs JavaScript.
 - Only public pages are read: nothing behind a sign-in, and at most 5 MB a page.
-- A page the site's robots.txt disallows, or one the site answers with HTTP 401, 403 or 429, is not asked for again, and never retried in a browser: `gather` says `gather refused:`, and the skill reads that page in your own browser instead, with your say-so, and sends it along as evidence.
+- A page the site's robots.txt disallows, or one the site answers with HTTP 401, 403 or 429, is not asked for again and not read another way: `gather` says `gather refused:`. If you choose to open it yourself and paste it, the paste goes along with your contribution as evidence.
 - Every value cites the government page it came from, so anyone can check it against the source.
 - Documents are linked at the government's own copy, never re-hosted, and photos show only after review under a stated license.
 - A government that wants a page left alone, or a value corrected, can write to support@jurisdictional.org.
@@ -173,4 +174,4 @@ Before opening a pull request, run `claude plugin validate --strict plugin` from
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE.txt](LICENSE.txt).
