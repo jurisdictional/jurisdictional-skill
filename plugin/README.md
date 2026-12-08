@@ -118,7 +118,8 @@ Government websites are public infrastructure, and the plugin reads them lightly
 - An archived Common Crawl copy is read first where one exists, and a page fetched in the last day is reused, so the government's server isn't asked again.
 - Requests to any one site are paced at no more than 12 fetches a minute, and a headless browser runs only to render a page that loaded but needs JavaScript.
 - Only public pages are read: nothing behind a sign-in, and at most 5 MB a page.
-- A page the site's robots.txt disallows, or one the site answers with HTTP 401, 403 or 429, is not asked for again and not read another way: `gather` says `gather refused:`. If you choose to open it yourself and paste it, the paste goes along with your contribution as evidence.
+- A page the site's robots.txt disallows, or one that answers HTTP 401 (sign-in required), is not asked for again and not read another way: `gather` says `gather refused:`. A 429 is left for later.
+- Many government sites answer a cloud server with HTTP 403 or a block page but open for a reader's browser. Then `gather` says `gather blocked:`, and the page is read in your browser, or pasted by you, and goes along with your contribution as evidence.
 - Every value cites the government page it came from, so anyone can check it against the source.
 - Documents are linked at the government's own copy, never re-hosted, and photos show only after review under a stated license.
 - A government that wants a page left alone, or a value corrected, can write to support@jurisdictional.org.

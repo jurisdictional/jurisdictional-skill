@@ -202,16 +202,18 @@ For an agency's contacts, read the department's own landing page; a sub-page's p
 Many government sites block automated fetches: an "Access Denied", "Request blocked" or captcha page arrives as ordinary HTML, not as an error.
 Treat it like an error.
 
-**A refusal is an answer.** Robots.txt exclusions, HTTP 401 and 403, and block or challenge pages ("Access Denied", a captcha) mean the site has said no to automated reading: don't fetch that page another way (no other browser, client or address). The user may open it themselves and paste it (2 below), if they choose to.
+**A block is not a refusal.** HTTP 403 and block or challenge pages ("Access Denied", a captcha) usually mean the site turns away cloud servers, not readers, and the page opens in a browser window: read it there (1 below) or ask for a paste (2).
+**A refusal is an answer.** A robots.txt exclusion or HTTP 401 (sign-in required) means the site has said no: don't fetch that page another way. The user may open it themselves and paste it (2 below), if they choose to.
 HTTP 429 means the site asked for fewer requests: leave it for now and come back later.
 
-**If `gather` fails for another reason** (a timeout, a page that renders empty, or too much content), try in this order.
+**If `gather` is blocked or fails** (a 403 or block page, a timeout, a page that renders empty, or too much content), try in this order.
 This is a normal part of the workflow, not a failure.
 
-1. **A browser, if the host has one connected** (in Claude: Claude in Chrome or the desktop app's browser), for a page that didn't render, never for one that was refused.
+1. **A browser, if the host has one connected** (in Claude: Claude in Chrome or the desktop app's browser), for a page that was blocked or didn't render, never for one refused by robots.txt or a 401.
    Load that browser's skill first, open the exact URL in a new tab, and read the page text; only a public government page, never one that needs the user to sign in.
    Cite the page URL as `source_url`, with `notes`: "read in the user's browser, <date>".
    Attach the page itself as `capture` (`via: "browser"`) on each `propose_change`, `propose_changes`, `create_entity` or `import_jurisdiction` it supports: reviewers see what the user saw (see [tools.md](references/tools.md)).
+   For a headshot our server can't download (403), send the bytes the browser received (`image_base64`, `image_sha256`; see [tools.md](references/tools.md)).
 2. **Otherwise ask the user for the page**, with the exact URL — never "the departments page":
    - **Quick:** "Could you open https://www.cityofvacaville.gov/departments and paste the text?"
    - **Better:** "Right-click the main content → Inspect → right-click the `<main>` element → Copy → Copy outerHTML, and paste it here."
@@ -219,12 +221,12 @@ This is a normal part of the workflow, not a failure.
    A value from a pasted page is cited with that page's URL, and the `notes` say "pasted by the user from their browser".
    Attach the paste as `capture` (`via: "paste"`, the pasted `text`) on the same writes.
 
-**A `gather refused:` error** means the site's robots.txt disallows the page, or the site answered HTTP 401, 403 or 429.
-The server won't ask for that page again, so don't retry it, and don't read it another way. Offer the user the paste (2), and say the page was refused if they'd rather not.
+**A `gather blocked:` error** (a 403 or block page to our server) means read the page in the browser (1) or ask for a paste (2).
+**A `gather refused:` error** means the site's robots.txt disallows the page, or it answered HTTP 401 or 429: don't retry it, and don't read it another way; for robots.txt or 401 offer the paste (2).
 A `gather_ex rate limit:` error is different: it is our own fetcher's quota, so wait and retry as it says.
 
 Check a browser capture or a paste for a block page too, the same way.
-When a site refuses automated reading and the user doesn't paste the page, list it in the summary as a gap ("refused: <URL>, HTTP 403"); it is unconfirmed, not absent.
+When a page can't be read in a browser either and the user doesn't paste it, list it in the summary as a gap ("blocked: <URL>, HTTP 403" or "refused: <URL>, robots.txt"); it is unconfirmed, not absent.
 
 **Within the rung, work top-down:** agencies before their services, a body before its seats, seats before the people in them, then meetings.
 **Services run alongside agencies** — as you list each agency, ask what a resident can do with it.
@@ -406,7 +408,7 @@ Use `get_change_status(change_ids: [...])` to see whether a proposal is pending,
 ```
 
 **Submit images** you noted in Step 3 with `submit_image` (`person_id` for an official, or `jurisdiction_id` and `kind` for a seal, logo or flag), one per matched holder; they appear publicly only after review.
-Approving an image is a license decision, separate from the contribution: an admin approves only where the license rule in [tools.md](references/tools.md) applies, and leaves any uncertain image pending.
+Approving an image is a license decision, separate from the contribution: an admin approves under the license rule in [tools.md](references/tools.md), and holds an image only when the file or the site states reuse terms.
 Re-query the body afterwards: each approved holder's `image` is no longer null.
 
 **Release unfinished leases.**

@@ -94,9 +94,11 @@ A call gives up after 60 seconds.
 When it fails, fall back as in SKILL.md Step 3 (a connected browser, then the user's paste) rather than retrying:
 - **`Error: gather timed out`** or **`Error: gather empty render`** (a JavaScript-only site): the error says to ask the user to paste.
 - **`Error: Domain not allowed`**: off the allowlist.
-- **`gather refused: …`**: the site's robots.txt disallows the page, or the site answered HTTP 401, 403 or 429.
+- **`gather blocked: …`**: the site answered HTTP 403, or a block page, to our server: it turns away cloud servers, not readers.
+  Read the page in a browser the host has connected, or ask the person to paste it, and send it as `capture` (`via: "browser"` or `"paste"`).
+- **`gather refused: …`**: the site's robots.txt disallows the page, or the site answered HTTP 401 or 429.
   The server won't ask for that page again; don't retry it, and don't read it another way.
-  For robots.txt, 401 and 403 the message offers only the person's own paste, sent as `capture` (`via: "paste"`); for 429 it says to come back later.
+  For robots.txt and 401 the message offers only the person's own paste, sent as `capture` (`via: "paste"`); for 429 it says to come back later.
 - **`gather_ex rate limit: …`**: our own fetcher's quota is full, not a refusal by the site: wait and retry as the message says.
 - **An "Access Denied" page returned as content**: the site's firewall blocks the fetcher.
   It is not an error, so read what came back before using it.
@@ -277,7 +279,7 @@ submit_image(person_id: 400, source_url: "<image file URL>",
 submit_image(jurisdiction_id: 70118, kind: "seal" | "logo" | "flag", source_url, source_page_url, discovered_at)
 ```
 
-`get_image(image_id)` shows its review status: `fetched` with `original_stored: true` means it is ready for review; `failed` with HTTP 401, 403 or 429 means the host refused our server: leave that image, and list it in the summary. Don't fetch it another way.
+`get_image(image_id)` shows its review status: `fetched` with `original_stored: true` means it is ready for review; `failed` with HTTP 403 means the host blocked our server: resubmit with the bytes a browser received (`image_base64`, `image_sha256` computed by a tool). With 401 leave that image and list it in the summary; with 429 come back later.
 
 **Admin: approve in the same session** with `approve_image(image_id, license, license_evidence, attribution?)`.
 Look at the image first (one face, the right person).

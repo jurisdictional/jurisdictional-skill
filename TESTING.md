@@ -135,7 +135,8 @@ For a session, run `claude --plugin-dir plugin` from this repo.
 *As a contributor whose key hits its daily limit, I'm told when it resets and what's left, not shown a stack of errors.*
 
 - On an error with `data.reason: "rate_limited"`, the skill stops calling tools, gives the reset time in local terms, offers `upgrade_url` or `signup_url`, and lists what wasn't done.
-- On `gather timed out`, `gather empty render`, `Domain not allowed`, a `gather refused:` error (robots.txt, or HTTP 401, 403 or 429), or an "Access Denied" page returned as content, it doesn't retry or extract from it: with a browser connected it reads the page there (cited "captured in the user's browser"); otherwise it asks for a paste.
+- On `gather timed out`, `gather empty render`, a `gather blocked:` error (HTTP 403), or an "Access Denied" page returned as content, it doesn't retry or extract from it: with a browser connected it reads the page there (cited "read in the user's browser"); otherwise it asks for a paste.
+- On a `gather refused:` error (robots.txt or HTTP 401) it doesn't read the page another way and offers only the user's paste; on HTTP 429 it leaves the site for later; on `Domain not allowed` it stops.
 - Before creating a person it searches the full name, then the last name alone.
 
 ### T13 — A school district's schools and board go in the right way
